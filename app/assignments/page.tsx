@@ -15,9 +15,10 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ChevronLeft, Send, CheckCircle } from 'lucide-react';
+import { FullOverlay, InlineSpinner, SkeletonBlock } from '@/components/shared/loaders';
+import { SubjectLoadError } from '@/components/subjects/SubjectLoadError';
 import { getSubjectLabel } from '@/lib/subjects/config';
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+import { useStudentSubjects } from '@/hooks/useStudentSubjects';
 
 // ── Types for teacher-assigned work ──────────────────────────────────────────
 interface TeacherAssignmentItem {
@@ -57,8 +58,6 @@ type Tab = 'my' | 'class';
 export default function AssignmentsPage() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
-  const [subjects, setSubjects] = useState<string[]>([]);
-  const [error, setError] = useState<string | null>(null);
 
   // Teacher-assigned state
   const [tab, setTab] = useState<Tab>('my');
@@ -66,6 +65,12 @@ export default function AssignmentsPage() {
   const [taLoading, setTaLoading] = useState(false);
   const [taError, setTaError] = useState('');
   const [userId, setUserId] = useState('');
+  const {
+    subjects,
+    loading: subjectsLoading,
+    error: subjectsError,
+    retry: retrySubjects,
+  } = useStudentSubjects(userId || null);
 
   // In-page assignment view state — opening an assignment NEVER clears teacherAssignments
   const [openSubmissionId, setOpenSubmissionId] = useState<string | null>(null);
@@ -81,33 +86,6 @@ export default function AssignmentsPage() {
       return;
     }
     setUserId(uid);
-
-    // Fetch user's registered subjects from Express backend API
-    const fetchSubjects = async () => {
-      try {
-        const response = await fetch(`${API_URL}/api/users/${uid}/subjects`, {
-          method: 'GET',
-          headers: { 'Content-Type': 'application/json' },
-        });
-
-        if (response.ok) {
-          const data = await response.json();
-          const fetchedSubjects = data.subjects || [];
-          if (fetchedSubjects.length === 0) {
-            setError('No subjects registered');
-          }
-          setSubjects(fetchedSubjects);
-        } else {
-          setError('Failed to load subjects. Please refresh the page.');
-          setSubjects([]);
-        }
-      } catch (error) {
-        setError('Unable to load your subjects. Please refresh the page.');
-        setSubjects([]);
-      }
-    };
-
-    fetchSubjects();
     setIsAuthenticated(true);
     setIsLoading(false);
   }, []);
@@ -219,11 +197,21 @@ export default function AssignmentsPage() {
     }
   }
 
-  if (isLoading) return null;
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-slate-50 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 px-6 py-10">
+        <div className="max-w-6xl mx-auto space-y-6">
+          <SkeletonBlock variant="card" count={3} className="mb-4" />
+          <SkeletonBlock variant="metric" count={3} className="mb-4" />
+        </div>
+      </div>
+    );
+  }
   if (!isAuthenticated) return null;
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-slate-50 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950">
+      <FullOverlay visible={submitting} message="Submitting your assignment…" subMessage="This usually takes a few seconds" accentColor="blue" />
       <main className="px-6 py-10">
         <div className="max-w-6xl mx-auto space-y-8">
             {/* Header */}
@@ -263,21 +251,23 @@ export default function AssignmentsPage() {
               <div className="space-y-6">
                 <p className="text-slate-600 dark:text-slate-300">Select a subject to generate practice assignments</p>
 
-                {error && subjects.length === 0 && (
-                  <div className="bg-amber-50 border border-amber-200 rounded-lg p-6 text-center space-y-3">
-                    <p className="text-amber-900 font-medium">📚 {error}</p>
-                    {error === 'No subjects registered' && (
-                      <p className="text-sm text-amber-700">
-                        It looks like you haven't added your subjects yet. Please update your profile to get started.
-                      </p>
-                    )}
+                {subjectsError && (
+                  <SubjectLoadError onRetry={retrySubjects} loading={subjectsLoading} />
+                )}
+
+                {!subjectsLoading && !subjectsError && subjects.length === 0 && (
+                  <div className="bg-amber-50 border border-amber-200 rounded-lg p-6 text-center space-y-3" role="status">
+                    <p className="text-amber-900 font-medium">No subjects found.</p>
+                    <p className="text-sm text-amber-700">
+                      Please <Link href="/profile" className="underline">update your profile</Link> to add subjects.
+                    </p>
                   </div>
                 )}
 
-                {subjects.length > 0 && (
+                {!subjectsLoading && !subjectsError && subjects.length > 0 && (
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     {subjects.map((subject) => {
-                      const label = getSubjectLabel(String(subject)) || String(subject)
+                      const label = getSubjectLabel(String(subject)) ?? String(subject)
 
                       return (
                         <Link
@@ -449,14 +439,18 @@ export default function AssignmentsPage() {
                             </div>
                           ))}
 
-                          <button
+                          <InlineSpinner
                             type="submit"
-                            disabled={submitting}
-                            className="w-full flex items-center justify-center gap-2 min-h-[48px] bg-blue-600 text-white font-semibold rounded-xl py-3 hover:bg-blue-700 transition-colors focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:outline-none disabled:opacity-60"
-                          >
-                            <Send className="w-4 h-4" aria-hidden="true" />
-                            {submitting ? 'Submitting…' : 'Submit Assignment'}
-                          </button>
+                            loading={submitting}
+                            label="Submit Assignment"
+                            loadingLabel="Submitting"
+                            style={{
+                              background: '#2563EB',
+                              color: '#fff',
+                              border: 'none',
+                              width: '100%',
+                            }}
+                          />
                         </form>
                       )}
                     </div>

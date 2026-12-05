@@ -1,21 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prismaClient'
-import { cookies } from 'next/headers'
 import { verifyProfileToken } from '@/lib/profile/verify-token'
 import { validateSubjectIds } from '@/lib/subjects/config'
 import { hashPassword } from '@/lib/admin-auth'
 import { invalidateStudentCache } from '@/lib/cache/session-cache'
+import { getStudentSession } from '@/lib/student-session'
 
 async function resolveUserFromCookie() {
-  const jar = await cookies()
-  const c = jar.get('sa-user-session')?.value
-  if (!c) return null
-  try {
-    const parsed = JSON.parse(c)
-    return String(parsed.userId)
-  } catch {
-    return null
-  }
+  const session = await getStudentSession()
+  return session?.userId ?? null
 }
 
 export async function GET() {

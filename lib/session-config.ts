@@ -29,7 +29,7 @@ export interface StudentSessionPayload {
   board: string
   exp: number
   trialEndsAt?: string | null
-  subscriptionStatus?: string
+  subscriptionStatus?: string | null
 }
 
 export const COOKIE_NAMES = {
@@ -37,6 +37,7 @@ export const COOKIE_NAMES = {
   teacher: 'sa-teacher-session',
   admin: 'sa-admin-session',
   parent: 'sa-parent-session',
+  school: 'sa-school-session',
 } as const
 
 export function secondsUntilMidnight(): number {

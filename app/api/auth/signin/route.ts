@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prismaClient'
 import bcrypt from 'bcryptjs'
 import { COOKIE_NAMES, getDailySessionExpiresAt, getDailySessionMaxAge } from '@/lib/session-config'
+import { signStudentSession } from '@/lib/student-session'
 
 export async function POST(req: NextRequest) {
   try {
@@ -60,7 +61,7 @@ export async function POST(req: NextRequest) {
       { status: 200 },
     )
 
-    response.cookies.set(COOKIE_NAMES.student, JSON.stringify({
+    response.cookies.set(COOKIE_NAMES.student, signStudentSession({
       userId: user.id,
       role: 'STUDENT',
       board: user.curriculum ?? 'CBSE',

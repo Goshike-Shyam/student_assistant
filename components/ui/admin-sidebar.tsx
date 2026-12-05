@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LogOut, Volume2 } from 'lucide-react';
+import { Building2, LogOut, Volume2 } from 'lucide-react';
 import type { Route } from "next";
 import { ThemeToggle } from '@/components/shared/ThemeToggle';
 import { AppLogo } from '@/components/ui/app-logo';
@@ -20,6 +20,7 @@ export function AdminSidebar() {
     { id: 'progress', label: 'Student Progress', icon: 'trending_up', href: '/admin/progress' as Route },
     { id: 'financials', label: 'Financials', icon: 'account_balance_wallet', href: '/admin/financials' as Route },
     { id: 'users', label: 'User Management', icon: 'manage_accounts', href: '/admin/users' as Route },
+    { id: 'schools', label: 'Schools', icon: <Building2 size={18} aria-hidden="true" />, href: '/admin/schools' as Route },
     { id: 'feedback', label: 'Feedback', icon: 'chat', href: '/admin/feedback' as Route },
     { id: 'link-parent', label: 'Link Parent-Child', icon: 'link', href: '/admin/link-parent' as Route },
     { id: 'podcast-access', label: 'Podcast Access', icon: <Volume2 size={18} aria-hidden="true" />, href: '/admin/features/podcast' as Route },

@@ -1,17 +1,18 @@
 export type SubscriptionStatus = 'TRIAL' | 'ACTIVE' | 'EXPIRED'
 
-export function isTrialActive(trialEndsAt: Date | string | null | undefined): boolean {
+export function isTrialActive(trialEndsAt: Date | string | null | undefined, now: Date = new Date()): boolean {
   if (!trialEndsAt) return false
-  return new Date() < new Date(trialEndsAt)
+  return now < new Date(trialEndsAt)
 }
 
 export function isSubscriptionActive(
   status: string | null | undefined,
   trialEndsAt: Date | string | null | undefined,
+  now: Date = new Date(),
 ): boolean {
   if (status === 'ACTIVE') return true
   if (status === 'TRIAL') {
-    return isTrialActive(trialEndsAt)
+    return isTrialActive(trialEndsAt, now)
   }
   return false
 }

@@ -27,11 +27,13 @@ Source: codebase `process.env.*`, Prisma `env("...")`, and `.env.example`.
 | `EMAIL_FROM` | Email address | Local + Vercel | Sender identity for transactional emails | No |
 | `TEACHER_SESSION_SECRET` | Long random string | Local + Vercel | HMAC secret for `sa-teacher-session` token signing | Yes |
 | `PARENT_SESSION_SECRET` | Long random string | Local + Vercel | HMAC secret for `sa-parent-session` token signing | Yes |
+| `STUDENT_SESSION_SECRET` | Long random string (minimum 32 characters) | Local + Vercel | HMAC secret for signed `sa-user-session` tokens | Yes |
+| `SCHOOL_AUTH_SECRET` | Random string, minimum 32 characters | Local + Vercel | HS256 signing secret for `sa-school-session` | Yes |
 | `CRON_SECRET` | Token string | Vercel + caller | Bearer secret for scheduled reminder endpoint | Yes |
 | `SUPER_ADMIN_NAME` | String | Local bootstrap + secure env | Seed script/admin bootstrap display name | No |
 | `SUPER_ADMIN_EMAIL` | Email | Local bootstrap + secure env | Seed script/admin bootstrap account email | No |
 | `SUPER_ADMIN_PASSWORD` | Password string | Local bootstrap + secure env | Seed script/admin bootstrap password | Yes |
-| `NEXT_PUBLIC_API_URL` | URL | Local + Vercel | Client-side base URL for API calls where needed | No |
+| `API_URL` | URL origin | Local + Vercel | Server-only Express origin for `/api/express/*` rewrites | No |
 | `NEXT_PUBLIC_APP_URL` | URL | Local + Vercel | Public app URL used for links/callbacks | No |
 | `NEXT_PUBLIC_GAMIFICATION_ENABLED` | Boolean-like string (`false` disables) | Local + Vercel | Global gamification feature flag | No |
 | `NODE_ENV` | Enum (`development`, `production`, `test`) | Local + Vercel | Runtime mode; affects secure cookie behavior | No |
@@ -40,6 +42,9 @@ Source: codebase `process.env.*`, Prisma `env("...")`, and `.env.example`.
 ## Notes
 - Excluded noise sources: dependency/build outputs and tool internals (for example `.next`, `node_modules`, transpiled artifacts, and framework/runtime-injected env keys such as many `__NEXT_*` entries) were intentionally excluded from the env inventory.
 - Public variables (`NEXT_PUBLIC_*`) are exposed to browser code and must never contain secrets.
+- Browser API requests use same-origin `/api/*`; `API_URL` is server-only and must not use a `NEXT_PUBLIC_` prefix.
+- Configure `STUDENT_SESSION_SECRET` as a unique random value of at least 32 characters in production.
+- Configure `SCHOOL_AUTH_SECRET` as a unique random value of at least 32 characters in production.
 - Service account keys and API keys must be rotated if exposure is suspected.
 - Pooler URLs should include `pgbouncer=true`, `connection_limit=1`, and `sslmode=require` for serverless runtime stability.
 - Feedback attachments currently use local filesystem pathing in dev (`public/uploads/feedback`); production rollout should prefer Supabase Storage credentials already covered by `SUPABASE_SERVICE_ROLE_KEY`.

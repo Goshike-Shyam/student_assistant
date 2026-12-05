@@ -6,3 +6,10 @@
     }
   ]
 }
+
+{
+  "github": {
+    "enabled": true,
+    "autoAlias": false
+  }
+}

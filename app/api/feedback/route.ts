@@ -1,23 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { cookies } from 'next/headers'
 import { prisma } from '@/lib/prisma'
 import { callGeminiWithRetry } from '@/lib/ai-with-retry'
 import { getParentSession } from '@/lib/parent-auth'
 import { getTeacherSession } from '@/lib/teacher-auth'
-import { COOKIE_NAMES } from '@/lib/session-config'
+import { getStudentSession } from '@/lib/student-session'
 
 type Tone = 'Appreciation' | 'Improvement' | 'Frustration'
-
-function parseStudentIdFromCookie(raw: string | undefined): string | null {
-  if (!raw) return null
-  try {
-    const parsed = JSON.parse(raw) as { userId?: string }
-    const userId = String(parsed?.userId ?? '').trim()
-    return userId || null
-  } catch {
-    return null
-  }
-}
 
 async function classifyTone(text: string): Promise<Tone> {
   const fallbackByKeyword = (): Tone => {
@@ -86,12 +74,11 @@ async function resolveSubmitter(req: NextRequest): Promise<{ role: 'student' | '
     }
   }
 
-  const jar = await cookies()
-  const cookieStudentId = parseStudentIdFromCookie(jar.get(COOKIE_NAMES.student)?.value)
-  if (cookieStudentId) {
+  const studentSession = await getStudentSession()
+  if (studentSession) {
     return {
       role: 'student',
-      userId: cookieStudentId,
+      userId: studentSession.userId,
     }
   }
 

@@ -6,11 +6,12 @@ import { Label } from '@/components/ui/label';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { PodcastPlayer } from '@/components/shared/PodcastPlayer';
+import { FullOverlay, InlineSpinner } from '@/components/shared/loaders';
+import { SubjectLoadError } from '@/components/subjects/SubjectLoadError';
 import { cn } from '@/lib/utils';
 import { getSubjectLabel } from '@/lib/subjects/config'
+import { useStudentSubjects } from '@/hooks/useStudentSubjects';
 import type { ResearchHistoryItem, ResearchSource } from '@/types/research';
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
 
 export default function ResourcesPage() {
   interface SearchResponseItem {
@@ -35,14 +36,21 @@ export default function ResourcesPage() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const historyFetched = useRef(false);
 
-  const [subjects, setSubjects] = useState<string[]>([]);
   const [attachedFiles, setAttachedFiles] = useState<File[]>([]);
   const [isListening, setIsListening] = useState(false);
   const [searchResponses, setSearchResponses] = useState<SearchResponseItem[]>([]);
   const [sourcesOpenById, setSourcesOpenById] = useState<Record<number, boolean>>({});
   const [isSearching, setIsSearching] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [loadingMsg, setLoadingMsg] = useState('');
   const [earlierSearches, setEarlierSearches] = useState<any[]>([]);
   const [studentId, setStudentId] = useState<string | null>(null);
+  const {
+    subjects,
+    loading: subjectsLoading,
+    error: subjectsError,
+    retry: retrySubjects,
+  } = useStudentSubjects(studentId);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -85,25 +93,11 @@ export default function ResourcesPage() {
   }, []);
 
   useEffect(() => {
-    if (!studentId) return;
-
-    const fetchSubjects = async () => {
-      try {
-        const response = await fetch(`${API_URL}/api/users/${studentId}/subjects`);
-        if (!response.ok) throw new Error(`Failed to fetch subjects: ${response.status}`);
-
-        const data = await response.json();
-        const fetchedSubjects = Array.isArray(data?.subjects) ? data.subjects : [];
-        setSubjects(fetchedSubjects);
-        setSelectedSubject((prev) => prev || fetchedSubjects[0] || '');
-      } catch (error) {
-        console.error('[Research] subjects fetch failed:', error);
-        setSubjects([]);
-      }
-    };
-
-    fetchSubjects();
-  }, [studentId]);
+    if (subjectsError) return;
+    setSelectedSubject((current) =>
+      subjects.includes(current) ? current : subjects[0] ?? '',
+    );
+  }, [subjects, subjectsError]);
 
   useEffect(() => {
     historyFetched.current = false;
@@ -193,26 +187,13 @@ export default function ResourcesPage() {
     setHistoryLoading(true);
     setHistoryError(null);
     try {
-      let rows: any[] = [];
-
-      const nextApiResponse = await fetch(
-        `/api/student/research-history?userId=${encodeURIComponent(studentId)}&limit=30`
+      const historyResponse = await fetch(
+        `/api/search/history/${encodeURIComponent(studentId)}?limit=30`,
+        { cache: 'no-store' },
       );
-
-      if (nextApiResponse.ok) {
-        const data = await nextApiResponse.json();
-        rows = Array.isArray(data?.queries) ? data.queries : [];
-      } else if (nextApiResponse.status === 404) {
-        // Fallback to the existing Express history endpoint when Next API routing is unavailable.
-        const expressResponse = await fetch(
-          `${API_URL}/api/search/history/${encodeURIComponent(studentId)}?limit=30`
-        );
-        if (!expressResponse.ok) throw new Error(`HTTP ${expressResponse.status}`);
-        const data = await expressResponse.json();
-        rows = Array.isArray(data) ? data : [];
-      } else {
-        throw new Error(`HTTP ${nextApiResponse.status}`);
-      }
+      if (!historyResponse.ok) throw new Error(`HTTP ${historyResponse.status}`);
+      const rows: any[] = await historyResponse.json();
+      if (!Array.isArray(rows)) throw new Error('Invalid research history response');
 
       const normalized: ResearchHistoryItem[] = rows.map((item: any) => ({
         id: String(item.id),
@@ -257,10 +238,12 @@ export default function ResourcesPage() {
   const handleSearch = async () => {
     if (!searchQuery.trim()) return;
 
+    setLoading(true);
+    setLoadingMsg('Generating your response…');
     setIsSearching(true);
 
     try {
-      const response = await fetch(`${API_URL}/api/search`, {
+      const response = await fetch('/api/search', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -310,6 +293,8 @@ export default function ResourcesPage() {
       console.error('Search failed:', error);
     } finally {
       setIsSearching(false);
+      setLoading(false);
+      setLoadingMsg('');
     }
   };
 
@@ -335,6 +320,13 @@ export default function ResourcesPage() {
           </button>
         )}
       </div>
+
+      <FullOverlay
+        visible={loading}
+        message={loadingMsg || 'Generating your response…'}
+        subMessage="This usually takes 5–15 seconds"
+        accentColor="blue"
+      />
 
       <div className="px-4 pt-4">
         <div className="mx-auto mb-3 flex max-w-3xl items-center gap-2" role="tablist" aria-label="Research view">
@@ -387,7 +379,7 @@ export default function ResourcesPage() {
         </div>
       </div>
 
-      <div id="research-panel" role="tabpanel" aria-labelledby="research-tab" hidden={activeView !== 'research'} className="contents">
+      <div id="research-panel" role="tabpanel" data-testid="ai-response" aria-labelledby="research-tab" hidden={activeView !== 'research'} className="contents">
         <div className="flex-1 space-y-4 overflow-y-auto px-4 py-6 scrollbar-thin scrollbar-track-slate-100 scrollbar-thumb-slate-300">
           {searchResponses.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center space-y-4 text-center">
@@ -526,7 +518,11 @@ export default function ResourcesPage() {
             </div>
           </div>
 
-          {subjects.length === 0 && (
+          {subjectsError && (
+            <SubjectLoadError onRetry={retrySubjects} loading={subjectsLoading} />
+          )}
+
+          {studentId && !subjectsLoading && !subjectsError && subjects.length === 0 && (
             <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800" role="alert">
               No subjects found. Please{' '}
               <a href="/profile" className="font-medium underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600">
@@ -557,6 +553,7 @@ export default function ResourcesPage() {
               <Textarea
                 ref={textareaRef}
                 id="search-textarea"
+                data-testid="query-input"
                 value={searchQuery}
                 onChange={handleTextareaChange}
                 onKeyDown={(e) => {
@@ -600,14 +597,22 @@ export default function ResourcesPage() {
                 <Mic size={18} />
               </button>
 
-              <button
+              <InlineSpinner
+                type="button"
+                loading={isSearching || loading}
+                label="Send"
+                loadingLabel="Generating"
                 onClick={handleSearch}
-                disabled={!searchQuery.trim() || isSearching}
-                title="Send message"
                 className="inline-flex items-center justify-center rounded-lg bg-cyan-600 p-3 text-white transition-all hover:bg-cyan-700 disabled:cursor-not-allowed disabled:bg-slate-300"
-              >
-                <Send size={18} />
-              </button>
+                style={{
+                  background: loading || isSearching ? '#A5B4FC' : '#0891b2',
+                  color: '#fff',
+                  border: 'none',
+                  minWidth: 52,
+                  width: 52,
+                  padding: '0.75rem',
+                }}
+              />
             </div>
           </div>
         </div>

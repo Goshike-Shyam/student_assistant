@@ -19,13 +19,21 @@ function redirectWithPathname(url: string, req: NextRequest, pathname: string): 
 function parseStudentSession(value: string | undefined): StudentSessionPayload | null {
   if (!value) return null
   try {
-    const parsed = JSON.parse(value) as Partial<StudentSessionPayload> & { role?: string; board?: string }
-    if (!parsed.userId || parsed.role !== 'STUDENT' || !parsed.exp) return null
+    const parts = value.split('.')
+    if (parts.length !== 2) return null
+    const normalized = parts[0].replace(/-/g, '+').replace(/_/g, '/')
+    const padded = normalized + '==='.slice((normalized.length + 3) % 4)
+    const parsed = JSON.parse(atob(padded)) as Partial<StudentSessionPayload>
+    if (
+      typeof parsed.userId !== 'string' ||
+      parsed.role !== 'STUDENT' ||
+      typeof parsed.exp !== 'number'
+    ) return null
     return {
-      userId: String(parsed.userId),
+      userId: parsed.userId,
       role: 'STUDENT',
       board: String(parsed.board ?? 'CBSE'),
-      exp: Number(parsed.exp),
+      exp: parsed.exp,
     }
   } catch {
     return null
@@ -112,6 +120,20 @@ export function middleware(req: NextRequest) {
     return noCacheResponse()
   }
 
+  if (pathname.startsWith('/school')) {
+    const isPublicSchoolPage =
+      pathname === '/school/login' ||
+      pathname.startsWith('/school/login/') ||
+      pathname === '/school/setup' ||
+      pathname.startsWith('/school/setup/')
+    if (isPublicSchoolPage) return noCacheResponse()
+
+    if (!req.cookies.get(COOKIE_NAMES.school)?.value) {
+      return redirectWithPathname('/school/login', req, pathname)
+    }
+    return setPathnameHeader(NextResponse.next(), pathname)
+  }
+
   if (publicPages.some((p) => p !== '/' && pathname.startsWith(p))) {
     return noCacheResponse()
   }
@@ -178,6 +200,7 @@ export const config = {
     '/',
     '/subscribe/:path*',
     '/admin/:path*',
+    '/school/:path*',
     '/teacher/:path*',
     '/parent/:path*',
     '/dashboard/:path*',
@@ -187,5 +210,8 @@ export const config = {
     '/progress/:path*',
     '/profile/:path*',
     '/ai-tutor/:path*',
+    '/resources/:path*',
+    '/library/:path*',
+    '/chat/:path*',
   ],
 }

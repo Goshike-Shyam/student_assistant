@@ -3,6 +3,7 @@
 import { BookOpen } from 'lucide-react'
 import { useState } from 'react'
 import { PasswordInput } from '@/components/shared/PasswordInput'
+import { InlineSpinner } from '@/components/shared/loaders'
 
 export default function ParentLoginPage() {
   const [email, setEmail] = useState('')
@@ -87,13 +88,19 @@ export default function ParentLoginPage() {
               />
             </div>
 
-            <button
+            <InlineSpinner
               type="submit"
-              disabled={loading || !email || !password}
-              className="w-full py-3 rounded-xl text-sm font-semibold bg-emerald-600 text-white hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed min-h-[44px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
-            >
-              {loading ? 'Signing in...' : 'Sign In'}
-            </button>
+              loading={loading}
+              label="Sign In"
+              loadingLabel="Signing in"
+              disabled={!email || !password}
+              style={{
+                background: '#059669',
+                color: '#fff',
+                border: 'none',
+                width: '100%',
+              }}
+            />
 
             <p className="text-center text-sm text-gray-500 dark:text-gray-400">
               Don't have an account?{' '}

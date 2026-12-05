@@ -1048,11 +1048,14 @@ const [loading, setLoading] = useState(false);
 # Supabase (public - safe for client)
 NEXT_PUBLIC_SUPABASE_URL=https://gwkfegybtmmcdxnfnkyj.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_PlpNEmuKbbgvZXxJwq93aA_4PmC7AqI
-NEXT_PUBLIC_API_URL=http://localhost:4000
+# API calls use same-origin /api/*; Express proxy uses server-only API_URL.
 ```
 
 ### Backend Environment Variables (.env)
 ```env
+# Express API origin for same-origin rewrites (server-only)
+API_URL=http://localhost:4000
+
 # Database Connection
 DATABASE_URL=postgresql://postgres:C@li4nia$2016@db.gwkfegybtmmcdxnfnkyj.supabase.co:5432/postgres
 DIRECT_URL=postgresql://postgres:C@li4nia$2016@db.gwkfegybtmmcdxnfnkyj.supabase.co:5432/postgres

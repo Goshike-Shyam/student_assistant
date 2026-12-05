@@ -6,7 +6,9 @@ import { useEffect, useState } from 'react';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
+import { SubjectLoadError } from '@/components/subjects/SubjectLoadError';
 import { getSubjectLabel } from '@/lib/subjects/config'
+import { useStudentSubjects } from '@/hooks/useStudentSubjects';
 import { AssignmentResponse, ComplexityLevel, FeedbackResult } from '@/types/assignments';
 import QuestionCard from '@/components/assignments/QuestionCard';
 import AssignmentToolbar from '@/components/assignments/AssignmentToolbar';
@@ -23,8 +25,6 @@ export default function SubjectAssignmentPage() {
     board: string;
   } | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [isValidatingSubject, setIsValidatingSubject] = useState(true);
-  const [isSubjectValid, setIsSubjectValid] = useState(true);
   const [topic, setTopic] = useState('');
   const [complexity, setComplexity] = useState<ComplexityLevel>('Medium');
   const [isGenerating, setIsGenerating] = useState(false);
@@ -35,6 +35,12 @@ export default function SubjectAssignmentPage() {
 
   // State for student answers
   const [answers, setAnswers] = useState<{ [key: number]: string }>({});
+  const {
+    subjects,
+    loading: subjectsLoading,
+    error: subjectsError,
+    retry: retrySubjects,
+  } = useStudentSubjects(childData?.childId ?? null);
 
   useEffect(() => {
     // Get auth data from localStorage
@@ -55,34 +61,6 @@ export default function SubjectAssignmentPage() {
     setIsAuthenticated(true);
     setIsLoading(false);
   }, []);
-
-  // Validate that the subject is registered for this child
-  useEffect(() => {
-    if (!childData) return;
-
-    const validateSubject = async () => {
-      try {
-        const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
-        const response = await fetch(`${apiUrl}/api/users/${childData.childId}/subjects`);
-        if (response.ok) {
-          const data = await response.json();
-          const registeredSubjects = data.subjects || [];
-          const subjectExists = registeredSubjects.includes(subject);
-          setIsSubjectValid(subjectExists);
-        } else {
-          // On error, assume subject is valid (be permissive)
-          setIsSubjectValid(true);
-        }
-      } catch (err) {
-        // On error, assume subject is valid (be permissive)
-        setIsSubjectValid(true);
-      } finally {
-        setIsValidatingSubject(false);
-      }
-    };
-
-    validateSubject();
-  }, [childData]);
 
   const handleGenerateAssignment = async () => {
     if (!topic.trim() || !childData) {
@@ -152,7 +130,7 @@ export default function SubjectAssignmentPage() {
     });
   };
 
-  if (isLoading || isValidatingSubject) {
+  if (isLoading || (subjectsLoading && !subjectsError)) {
     return null;
   }
 
@@ -160,8 +138,33 @@ export default function SubjectAssignmentPage() {
     return null;
   }
 
-  // Show friendly error if subject is not registered
-  if (!isSubjectValid) {
+  if (subjectsError) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-slate-50 p-6">
+        <div className="mx-auto max-w-4xl">
+          <SubjectLoadError onRetry={retrySubjects} loading={subjectsLoading} />
+        </div>
+      </div>
+    );
+  }
+
+  if (subjects.length === 0) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-slate-50 p-6">
+        <div className="mx-auto max-w-4xl">
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-8 text-center" role="status">
+            <p className="text-amber-900">No subjects found. Please update your profile.</p>
+            <Link href="/profile" className="mt-4 inline-flex min-h-[44px] items-center rounded bg-blue-600 px-6 text-white hover:bg-blue-700">
+              Update Your Profile
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Show a friendly message when this subject is not registered.
+  if (!subjects.includes(subject)) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-slate-50">
         <div className="pt-4 px-6 pb-12">

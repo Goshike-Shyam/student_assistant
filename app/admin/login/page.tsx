@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { AppLogo } from '@/components/ui/app-logo'
 import { PasswordInput } from '@/components/shared/PasswordInput'
+import { InlineSpinner } from '@/components/shared/loaders'
 
 export default function AdminLogin() {
   const [email, setEmail] = useState('')
@@ -100,13 +101,18 @@ export default function AdminLogin() {
             )}
 
             {/* Submit Button */}
-            <button
+            <InlineSpinner
               type="submit"
-              disabled={loading}
-              className="w-full py-2.5 bg-[#0058be] hover:bg-[#004199] disabled:bg-[#b0c4de] text-white font-semibold rounded-lg transition-colors duration-200"
-            >
-              {loading ? 'Signing in...' : 'Sign In'}
-            </button>
+              loading={loading}
+              label="Sign In"
+              loadingLabel="Signing in"
+              style={{
+                background: '#0058be',
+                color: '#fff',
+                border: 'none',
+                width: '100%',
+              }}
+            />
           </form>
 
           {/* Footer */}

@@ -21,6 +21,12 @@ export const RATE_LIMITS = {
     window: 86400,
     label: 'podcast generations',
   },
+  SCHOOL_LOGIN: {
+    perChild: 10,
+    perIp: 10,
+    window: 900,
+    label: 'school login attempts',
+  },
 } as const
 
 export type RateLimitFeature = keyof typeof RATE_LIMITS
@@ -120,6 +126,32 @@ export async function checkRateLimit(req: NextRequest, feature: RateLimitFeature
     }
   } catch (err) {
     console.error('[RateLimit] Cache error — failing open:', err)
+    return { allowed: true }
+  }
+}
+
+export async function checkSchoolLoginRateLimit(req: NextRequest, email: string): Promise<RateLimitResult> {
+  const ip = extractIP(req)
+  const pair = `${sanitiseIP(ip)}:${email.trim().toLowerCase().replace(/[^a-z0-9@._+-]/g, '_')}`
+  const limits = RATE_LIMITS.SCHOOL_LOGIN
+  const key = KEY.rlChild('SCHOOL_LOGIN', pair)
+
+  try {
+    const count = await cacheIncr(key)
+    if (count === 0) return { allowed: true }
+    if (count === 1) await cacheExpire(key, limits.window)
+    if (count > limits.perChild) {
+      return {
+        allowed: false,
+        childCount: count,
+        childLimit: limits.perChild,
+        retryAfterSecs: limits.window,
+        message: 'Too many login attempts. Try again in 15 minutes.',
+      }
+    }
+    return { allowed: true, childCount: count, childLimit: limits.perChild }
+  } catch (error) {
+    console.error('[RateLimit] School login cache error — failing open:', error)
     return { allowed: true }
   }
 }
