@@ -9,6 +9,7 @@
  * NEXT_PUBLIC_APP_URL used for verification links
  */
 import { Resend } from 'resend'
+import { getAppUrl } from '@/lib/app-url'
 
 export interface EmailOptions {
   to: string
@@ -60,7 +61,7 @@ export async function sendTeacherVerificationEmail(
   name: string,
   token: string,
 ): Promise<void> {
-  const url = `${process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000'}/teacher/verify-email?token=${token}`
+  const url = `${getAppUrl()}/teacher/verify-email?token=${token}`
   await sendEmail({
     to,
     subject: 'Verify your School Assistant teacher account',
@@ -95,7 +96,7 @@ export async function sendAssignmentReminderEmail(params: {
     month: 'long',
     day: 'numeric',
   })
-  const url = `${params.appUrl ?? process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000'}/assignments`
+  const url = `${getAppUrl(params.appUrl)}/assignments`
   await sendEmail({
     to: params.parentEmail,
     subject: `Reminder: ${params.childName}'s ${params.subject} assignment is due on ${due}`,

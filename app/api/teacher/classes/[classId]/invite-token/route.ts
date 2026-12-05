@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prismaClient'
 import { getTeacherSession } from '@/lib/teacher-auth'
 import { generateInviteToken, hashToken } from '@/lib/admin-auth'
+import { getAppUrl } from '@/lib/app-url'
 
 /** POST /api/teacher/classes/[classId]/invite-token — generate a shareable invite link token */
 export async function POST(
@@ -27,7 +28,7 @@ export async function POST(
       data: { classId, tokenHash, expiresAt },
     })
 
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000'
+    const appUrl = getAppUrl()
     return NextResponse.json({
       token,
       url: `${appUrl}/teacher/classes/join?token=${token}&classId=${classId.toString()}`,

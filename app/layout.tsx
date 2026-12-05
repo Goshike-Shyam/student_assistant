@@ -18,8 +18,10 @@ import { Toaster } from 'sonner';
 import { ThemeProvider } from '@/lib/theme';
 import '@/lib/gamification/config';
 import { StudentSchoolAccess } from '@/components/ui/student-school-access';
+import { getAppUrl } from '@/lib/app-url';
 
 export const metadata: Metadata = {
+  metadataBase: new URL(getAppUrl()),
   title: 'Student Assistant | Veda AI',
   description: 'AI-powered learning companion — Empowered with AI',
   applicationName: 'Student Assistant',

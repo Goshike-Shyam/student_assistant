@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prismaClient'
 import { generateInviteToken, hashToken, getAdminSession } from '@/lib/admin-auth'
 import { AdminRole } from '@prisma/client'
+import { getAppUrl } from '@/lib/app-url'
 
 /**
  * ADMIN AUTH CONTRACT
@@ -80,7 +81,7 @@ export async function POST(request: NextRequest) {
 
     // In production, send email here
     // For now, we'll return the raw token (in production, send via email only)
-    const inviteLink = `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/admin/accept-invite?token=${rawToken}`
+    const inviteLink = `${getAppUrl()}/admin/accept-invite?token=${rawToken}`
 
     return NextResponse.json(
       {

@@ -33,8 +33,8 @@ Source: codebase `process.env.*`, Prisma `env("...")`, and `.env.example`.
 | `SUPER_ADMIN_NAME` | String | Local bootstrap + secure env | Seed script/admin bootstrap display name | No |
 | `SUPER_ADMIN_EMAIL` | Email | Local bootstrap + secure env | Seed script/admin bootstrap account email | No |
 | `SUPER_ADMIN_PASSWORD` | Password string | Local bootstrap + secure env | Seed script/admin bootstrap password | Yes |
-| `API_URL` | URL origin | Local + Vercel | Server-only Express origin for `/api/express/*` rewrites | No |
-| `NEXT_PUBLIC_APP_URL` | URL | Local + Vercel | Public app URL used for links/callbacks | No |
+| `API_URL` | URL origin | Local `.env.local` + Vercel | Optional server-only Express origin for `/api/express/*` rewrites | No |
+| `NEXT_PUBLIC_APP_URL` | URL | Local `.env.local` + Vercel | Base URL used for generated links; falls back to `VERCEL_URL` | Required when `VERCEL_URL` is unavailable |
 | `NEXT_PUBLIC_GAMIFICATION_ENABLED` | Boolean-like string (`false` disables) | Local + Vercel | Global gamification feature flag | No |
 | `NODE_ENV` | Enum (`development`, `production`, `test`) | Local + Vercel | Runtime mode; affects secure cookie behavior | No |
 | `PORT` | Integer | Local (Express) | Express supplemental server port | No |
@@ -43,6 +43,7 @@ Source: codebase `process.env.*`, Prisma `env("...")`, and `.env.example`.
 - Excluded noise sources: dependency/build outputs and tool internals (for example `.next`, `node_modules`, transpiled artifacts, and framework/runtime-injected env keys such as many `__NEXT_*` entries) were intentionally excluded from the env inventory.
 - Public variables (`NEXT_PUBLIC_*`) are exposed to browser code and must never contain secrets.
 - Browser API requests use same-origin `/api/*`; `API_URL` is server-only and must not use a `NEXT_PUBLIC_` prefix.
+- Keep local-only origins such as localhost in the ignored `.env.local`, never in committed env examples.
 - Configure `STUDENT_SESSION_SECRET` as a unique random value of at least 32 characters in production.
 - Configure `SCHOOL_AUTH_SECRET` as a unique random value of at least 32 characters in production.
 - Service account keys and API keys must be rotated if exposure is suspected.

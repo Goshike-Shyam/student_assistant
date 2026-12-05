@@ -5,7 +5,9 @@ const nextConfig = {
   
   // You can put other standard Next.js options here if you have them (e.g., images, redirects)
   async rewrites() {
-    const apiUrl = (process.env.API_URL ?? 'http://localhost:4000').replace(/\/+$/, '')
+    const apiUrl = process.env.API_URL?.replace(/\/+$/, '')
+    if (!apiUrl) return []
+
     return [
       {
         source: '/api/express/:path*',
