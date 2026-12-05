@@ -683,8 +683,8 @@ model Submission {
 ## 8. API Endpoints
 
 ### Base URL
-- **Development:** `http://localhost:4000`
-- **Production:** TBD (deployed server URL)
+- **Browser API:** same-origin `/api/*` Next.js route handlers
+- **Express supplemental routes:** `/api/express/*`, rewritten server-side only when `API_URL` is configured
 
 ### Health & Status (3 endpoints)
 ```
@@ -1051,18 +1051,18 @@ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_PlpNEmuKbbgvZXxJwq93aA_4PmC7
 # API calls use same-origin /api/*; Express proxy uses server-only API_URL.
 ```
 
-### Backend Environment Variables (.env)
+### Backend Environment Variables (.env.local or secure deployment environment)
 ```env
-# Express API origin for same-origin rewrites (server-only)
-API_URL=http://localhost:4000
+# Optional server-only Express origin for `/api/express/*` rewrites; set local-only values in `.env.local`.
+API_URL=<server-only Express origin>
 
 # Database Connection
-DATABASE_URL=postgresql://postgres:C@li4nia$2016@db.gwkfegybtmmcdxnfnkyj.supabase.co:5432/postgres
-DIRECT_URL=postgresql://postgres:C@li4nia$2016@db.gwkfegybtmmcdxnfnkyj.supabase.co:5432/postgres
+DATABASE_URL=<set in ignored .env.local or secure deployment environment>
+DIRECT_URL=<set in ignored .env.local or secure deployment environment>
 
 # Supabase
 SUPABASE_URL=https://gwkfegybtmmcdxnfnkyj.supabase.co
-SUPABASE_SERVICE_ROLE_KEY=<secret>
+SUPABASE_SERVICE_ROLE_KEY=<set in ignored .env.local or secure deployment environment>
 
 # Server Config
 PORT=4000

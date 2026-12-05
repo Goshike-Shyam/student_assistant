@@ -7,6 +7,7 @@
     "dev:web": "next dev",
     "dev:api": "tsx server/index.ts",
     "dev": "concurrently \"npm run dev:web\" \"npm run dev:api\"",
+    "prebuild": "node scripts/check-no-localhost.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
