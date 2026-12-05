@@ -24,6 +24,7 @@ export default function TeacherClassesPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [showForm, setShowForm] = useState(false)
+  const [schoolManaged, setSchoolManaged] = useState(false)
   const [form, setForm] = useState({
     className: '',
     grade: '',
@@ -51,6 +52,7 @@ export default function TeacherClassesPage() {
       const res = await fetch('/api/teacher/classes')
       const data = await res.json()
       if (!res.ok) throw new Error(data.error)
+      setSchoolManaged(res.headers.get('x-school-managed') === 'true')
       setClasses(data)
     } catch (e: any) {
       setError(e.message ?? 'Failed to load classes')
@@ -124,15 +126,17 @@ export default function TeacherClassesPage() {
           <h1 className="text-2xl font-bold text-gray-900 dark:text-slate-100">My Classes</h1>
           <p className="text-gray-600 dark:text-slate-400 text-sm mt-1">{classes.length} class{classes.length !== 1 ? 'es' : ''}</p>
         </div>
-        <button
-          onClick={() => setShowForm((v) => !v)}
-          className="flex items-center gap-2 min-h-[44px] px-5 py-2.5 bg-[#006e2f] text-white font-semibold rounded-xl hover:bg-[#005828] transition-colors focus-visible:ring-2 focus-visible:ring-[#006e2f] focus-visible:outline-none"
-          aria-expanded={showForm}
-          aria-controls="create-class-form"
-        >
-          <Plus className="w-4 h-4" aria-hidden="true" />
-          Create New Class
-        </button>
+        {!schoolManaged ? (
+          <button
+            onClick={() => setShowForm((v) => !v)}
+            className="flex items-center gap-2 min-h-[44px] px-5 py-2.5 bg-[#006e2f] text-white font-semibold rounded-xl hover:bg-[#005828] transition-colors focus-visible:ring-2 focus-visible:ring-[#006e2f] focus-visible:outline-none"
+            aria-expanded={showForm}
+            aria-controls="create-class-form"
+          >
+            <Plus className="w-4 h-4" aria-hidden="true" />
+            Create New Class
+          </button>
+        ) : null}
       </div>
 
       {error && (
@@ -142,7 +146,7 @@ export default function TeacherClassesPage() {
       )}
 
       {/* Create class form */}
-      {showForm && (
+      {showForm && !schoolManaged && (
         <div
           id="create-class-form"
           className="mb-8 bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-700 shadow-sm p-6"
@@ -279,7 +283,7 @@ export default function TeacherClassesPage() {
         <div className="text-center py-16 bg-white dark:bg-slate-900 rounded-2xl border border-gray-100 dark:border-slate-700">
           <Users className="w-12 h-12 text-gray-300 dark:text-slate-600 mx-auto mb-3" aria-hidden="true" />
           <p className="text-gray-500 dark:text-slate-300 font-medium">No classes yet</p>
-          <p className="text-gray-400 dark:text-slate-500 text-sm mt-1">Click "Create New Class" to get started.</p>
+          <p className="text-gray-400 dark:text-slate-500 text-sm mt-1">{schoolManaged ? 'Your school has not assigned classes to you yet.' : 'Click "Create New Class" to get started.'}</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5" role="list" aria-label="Class list">

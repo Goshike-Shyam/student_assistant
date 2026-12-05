@@ -83,9 +83,10 @@ const NAV_ITEMS: NavItem[] = [
 interface TeacherSidebarProps {
   teacherName: string
   schoolName:  string
+  schoolManaged?: boolean
 }
 
-export function TeacherSidebar({ teacherName, schoolName }: TeacherSidebarProps) {
+export function TeacherSidebar({ teacherName, schoolName, schoolManaged = false }: TeacherSidebarProps) {
   const pathname = usePathname()
   const [expanded, setExpanded] = useState<string[]>([])
 
@@ -144,10 +145,13 @@ export function TeacherSidebar({ teacherName, schoolName }: TeacherSidebarProps)
       {/* Nav */}
       <nav className="flex flex-col gap-0.5 flex-1" aria-label="Main navigation">
         {NAV_ITEMS.map((item) => {
+          const visibleChildren = item.children?.filter(
+            (child) => !schoolManaged || child.href !== '/teacher/classes/create',
+          )
           const active = isActive(item.href)
           const isExpanded = expanded.includes(item.id)
 
-          if (item.children) {
+          if (visibleChildren) {
             return (
               <div key={item.id}>
                 <button
@@ -170,7 +174,7 @@ export function TeacherSidebar({ teacherName, schoolName }: TeacherSidebarProps)
                 </button>
                 {isExpanded && (
                   <div className="ml-8 mt-0.5 flex flex-col gap-0.5">
-                    {item.children.map((child) => (
+                    {visibleChildren.map((child) => (
                       <Link
                         key={child.href}
                         href={child.href}

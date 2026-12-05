@@ -9,6 +9,10 @@ export async function GET() {
   const session = await getTeacherSession()
   if (!session) return NextResponse.json({ error: 'Unauthorised' }, { status: 401 })
 
+  const teacher = await prisma.teacher.findUnique({
+    where: { id: BigInt(session.teacherId) },
+    select: { schoolId: true, schoolStatus: true },
+  })
   const classes = await prisma.teacherClass.findMany({
     where: { teacherId: BigInt(session.teacherId) },
     include: {
@@ -18,7 +22,7 @@ export async function GET() {
     orderBy: { createdAt: 'desc' },
   })
 
-  return NextResponse.json(
+  const response = NextResponse.json(
     classes.map((c) => ({
       id: c.id.toString(),
       className: c.className,
@@ -30,12 +34,22 @@ export async function GET() {
       createdAt: c.createdAt,
     })),
   )
+  response.headers.set('x-school-managed', String(Boolean(teacher?.schoolId && teacher.schoolStatus === 'APPROVED')))
+  return response
 }
 
 /** POST /api/teacher/classes — create a new class */
 export async function POST(request: NextRequest) {
   const session = await getTeacherSession()
   if (!session) return NextResponse.json({ error: 'Unauthorised' }, { status: 401 })
+
+  const teacher = await prisma.teacher.findUnique({
+    where: { id: BigInt(session.teacherId) },
+    select: { schoolId: true, schoolStatus: true },
+  })
+  if (teacher?.schoolId && teacher.schoolStatus === 'APPROVED') {
+    return NextResponse.json({ code: 'SCHOOL_MANAGED', error: 'Classes are managed by your school' }, { status: 403 })
+  }
 
   try {
     const { className, grade, board, subjects } = await request.json()

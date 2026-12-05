@@ -3,8 +3,8 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
   directUrl = env("DIRECT_URL")
 }
 
@@ -32,6 +32,8 @@ enum CurriculumType {
   ICSE
   STATE_BOARD
   INTERNATIONAL
+  COMMON_CORE
+  OTHER
 }
 
 model User {
@@ -44,46 +46,55 @@ model User {
   updatedAt DateTime @updatedAt
 
   // Student-specific fields (nullable for non-students)
-  grade                Int?
-  curriculum           CurriculumType?
-  location             String?
-  parentEmail          String?
-  familyCode           String?           @unique @map("family_code") @db.VarChar(10)
-  familyCodeActive     Boolean           @default(true) @map("family_code_active")
-  linkedAt             DateTime?         @map("linked_at")
-  subscriptionPlan     SubscriptionPlan @default(FREE)
-  trialEndsAt          DateTime?         @map("trial_ends_at")
-  subscriptionStatus   String            @default("TRIAL") @map("subscription_status") @db.VarChar(20)
+  grade              Int?
+  curriculum         CurriculumType?
+  location           String?
+  parentEmail        String?
+  familyCode         String?          @unique @map("family_code") @db.VarChar(10)
+  familyCodeActive   Boolean          @default(true) @map("family_code_active")
+  linkedAt           DateTime?        @map("linked_at")
+  subscriptionPlan   SubscriptionPlan @default(FREE)
+  trialEndsAt        DateTime?        @map("trial_ends_at")
+  subscriptionStatus String           @default("TRIAL") @map("subscription_status") @db.VarChar(20)
+  schoolId           BigInt?          @map("school_id") @db.BigInt
+  admissionNo        String?          @map("admission_no") @db.VarChar(40)
+  sectionId          BigInt?          @map("section_id") @db.BigInt
+  mustChangePassword Boolean          @default(false) @map("must_change_password")
 
-  courses                    Course[]       @relation("InstructorCourses")
-  enrollments                Enrollment[]
-  submissions                Submission[]
-  assignments                Assignment[]   @relation("CreatedBy")
-  searchQueries              SearchQuery[]
-  conversationHistories      ConversationHistory[]
-  parentReports              ParentReport[]
-  childSubjects              ChildSubject[]
-  generatedAssignments       GeneratedAssignment[]
-  practiceTests              PracticeTest[]
-  practiceAttempts           PracticeAttempt[]
-  parentSessions             ParentSession[]                @relation("ParentSessions")
+  courses               Course[]                      @relation("InstructorCourses")
+  enrollments           Enrollment[]
+  submissions           Submission[]
+  assignments           Assignment[]                  @relation("CreatedBy")
+  searchQueries         SearchQuery[]
+  conversationHistories ConversationHistory[]
+  parentReports         ParentReport[]
+  childSubjects         ChildSubject[]
+  generatedAssignments  GeneratedAssignment[]
+  practiceTests         PracticeTest[]
+  practiceAttempts      PracticeAttempt[]
+  parentSessions        ParentSession[]               @relation("ParentSessions")
+  school                School?                       @relation(fields: [schoolId], references: [id], onDelete: SetNull)
+  schoolSection         SchoolSection?                @relation(fields: [sectionId], references: [id], onDelete: SetNull)
   // Teacher-role relations (student side)
-  classEnrollments           ClassEnrollment[]              @relation("StudentEnrollments")
-  teacherSubmissions         TeacherAssignmentSubmission[]  @relation("StudentSubmissions")
+  classEnrollments      ClassEnrollment[]             @relation("StudentEnrollments")
+  teacherSubmissions    TeacherAssignmentSubmission[] @relation("StudentSubmissions")
+
+  @@index([schoolId], map: "idx_user_school_id")
+  @@index([sectionId], map: "idx_user_section_id")
 }
 
 model Course {
-  id          String   @id @default(uuid())
-  title       String
-  description String?
-  code        String   @unique
-  instructor  User     @relation("InstructorCourses", fields: [instructorId], references: [id])
+  id           String   @id @default(uuid())
+  title        String
+  description  String?
+  code         String   @unique
+  instructor   User     @relation("InstructorCourses", fields: [instructorId], references: [id])
   instructorId String
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
-  enrollments  Enrollment[]
-  assignments  Assignment[]
+  enrollments Enrollment[]
+  assignments Assignment[]
 }
 
 model Enrollment {
@@ -99,52 +110,52 @@ model Enrollment {
 }
 
 model Assignment {
-  id          String             @id @default(uuid())
+  id          String           @id @default(uuid())
   title       String
   description String?
-  course      Course             @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  course      Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
   courseId    String
-  creator     User               @relation("CreatedBy", fields: [createdBy], references: [id])
+  creator     User             @relation("CreatedBy", fields: [createdBy], references: [id])
   createdBy   String
   dueDate     DateTime?
-  status      AssignmentStatus   @default(PENDING)
-  createdAt   DateTime           @default(now())
-  updatedAt   DateTime           @updatedAt
+  status      AssignmentStatus @default(PENDING)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
 
   submissions Submission[]
 }
 
 model Submission {
-  id           String   @id @default(uuid())
+  id           String     @id @default(uuid())
   assignment   Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
   assignmentId String
-  student      User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  student      User       @relation(fields: [studentId], references: [id], onDelete: Cascade)
   studentId    String
   contents     String
   grade        Float?
   feedback     String?
-  submittedAt  DateTime @default(now())
+  submittedAt  DateTime   @default(now())
   gradedAt     DateTime?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
 
   @@unique([assignmentId, studentId])
 }
 
 // Search and Research Features
 model SearchQuery {
-  id                  String   @id @default(uuid())
-  student             User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  studentId           String
-  query               String
-  subject             String?
-  conversationId      String?
-  attachmentIds       String[] @default([]) // Array of SearchAttachment IDs
-  voiceInput          Boolean  @default(false)
-  isFlagged           Boolean  @default(false) @map("is_flagged")
-  flagReason          String?  @map("flag_reason") @db.VarChar(200)
-  createdAt           DateTime @default(now())
-  updatedAt           DateTime @updatedAt
+  id             String   @id @default(uuid())
+  student        User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  studentId      String
+  query          String
+  subject        String?
+  conversationId String?
+  attachmentIds  String[] @default([]) // Array of SearchAttachment IDs
+  voiceInput     Boolean  @default(false)
+  isFlagged      Boolean  @default(false) @map("is_flagged")
+  flagReason     String?  @map("flag_reason") @db.VarChar(200)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
   responses           SearchResponse[]
   attachments         SearchAttachment[]
@@ -152,89 +163,89 @@ model SearchQuery {
 }
 
 model SearchResponse {
-  id              String   @id @default(uuid())
-  searchQuery     SearchQuery @relation(fields: [queryId], references: [id], onDelete: Cascade)
-  queryId         String
-  response        String   // Rich formatted content
-  resourceLinks   String[] @default([]) // Array of resource URLs
-  sourceLinks     String[] @default([]) // Internal/external source links
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  id            String      @id @default(uuid())
+  searchQuery   SearchQuery @relation(fields: [queryId], references: [id], onDelete: Cascade)
+  queryId       String
+  response      String // Rich formatted content
+  resourceLinks String[]    @default([]) // Array of resource URLs
+  sourceLinks   String[]    @default([]) // Internal/external source links
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
 }
 
 model SearchAttachment {
-  id            String   @id @default(uuid())
-  searchQuery   SearchQuery @relation(fields: [queryId], references: [id], onDelete: Cascade)
-  queryId       String
-  fileName      String
-  fileType      String   // pdf, doc, image, audio, excel
-  fileUrl       String   // S3 or storage URL
-  fileSize      Int      // In bytes
-  uploadedAt    DateTime @default(now())
+  id          String      @id @default(uuid())
+  searchQuery SearchQuery @relation(fields: [queryId], references: [id], onDelete: Cascade)
+  queryId     String
+  fileName    String
+  fileType    String // pdf, doc, image, audio, excel
+  fileUrl     String // S3 or storage URL
+  fileSize    Int // In bytes
+  uploadedAt  DateTime    @default(now())
 }
 
 model ConversationHistory {
-  id              String   @id @default(uuid())
-  student         User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  id              String      @id @default(uuid())
+  student         User        @relation(fields: [studentId], references: [id], onDelete: Cascade)
   studentId       String
   initialQuery    SearchQuery @relation(fields: [initialQueryId], references: [id], onDelete: Cascade)
   initialQueryId  String
-  followUpQueries String[] @default([]) // JSON array of follow-up questions
-  conversationLog String   // JSON stringified conversation thread
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  followUpQueries String[]    @default([]) // JSON array of follow-up questions
+  conversationLog String // JSON stringified conversation thread
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
 }
 
 model ParentReport {
-  id              String   @id @default(uuid())
-  parent          User     @relation(fields: [parentId], references: [id], onDelete: Cascade)
-  parentId        String
-  reportDate      DateTime @default(now())
-  weekStartDate   DateTime
-  weekEndDate     DateTime
-  totalSearches   Int      @default(0)
-  searchSummary   String   // JSON array of search summaries
-  topicsExplored  String[] @default([])
-  reportUrl       String?  // URL to download/view report
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  id             String   @id @default(uuid())
+  parent         User     @relation(fields: [parentId], references: [id], onDelete: Cascade)
+  parentId       String
+  reportDate     DateTime @default(now())
+  weekStartDate  DateTime
+  weekEndDate    DateTime
+  totalSearches  Int      @default(0)
+  searchSummary  String // JSON array of search summaries
+  topicsExplored String[] @default([])
+  reportUrl      String? // URL to download/view report
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 }
 
 // Child Subjects - Tracks which subjects a student has registered for
 model ChildSubject {
-  id            String   @id @default(uuid())
-  child         User     @relation(fields: [childId], references: [id], onDelete: Cascade)
-  childId       String
-  subjectName   String   @db.VarChar(100)
-  createdAt     DateTime @default(now())
+  id          String   @id @default(uuid())
+  child       User     @relation(fields: [childId], references: [id], onDelete: Cascade)
+  childId     String
+  subjectName String   @db.VarChar(100)
+  createdAt   DateTime @default(now())
 
   @@unique([childId, subjectName])
 }
 
 // AI-Generated Assignments
 model GeneratedAssignment {
-  id                    String   @id @default(uuid())
-  child                 User     @relation(fields: [childId], references: [id], onDelete: Cascade)
-  childId               String
-  subject               String
-  topic                 String
-  title                 String
-  instructions          String
-  board                 String
-  grade                 Int
-  complexity            String   // Easy, Medium, Hard, Mixed
-  
-  questionsJson         String   // JSON array of questions with correct_answer
-  submittedAnswersJson  String?  // JSON array of submitted answers (null if not submitted)
-  feedbackJson          String?  // JSON object with AI feedback (null if not graded)
-  
-  score                 Float?   // Total marks awarded
-  totalMarks            Int
-  estimatedMinutes      Int
-  submittedAt           DateTime?
-  
-  createdAt             DateTime @default(now())
-  updatedAt             DateTime @updatedAt
+  id           String @id @default(uuid())
+  child        User   @relation(fields: [childId], references: [id], onDelete: Cascade)
+  childId      String
+  subject      String
+  topic        String
+  title        String
+  instructions String
+  board        String
+  grade        Int
+  complexity   String // Easy, Medium, Hard, Mixed
+
+  questionsJson        String // JSON array of questions with correct_answer
+  submittedAnswersJson String? // JSON array of submitted answers (null if not submitted)
+  feedbackJson         String? // JSON object with AI feedback (null if not graded)
+
+  score            Float? // Total marks awarded
+  totalMarks       Int
+  estimatedMinutes Int
+  submittedAt      DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 // AI Credit Logging
@@ -254,7 +265,7 @@ model AiCreditLog {
   wasFallback      Boolean  @default(false) @map("was_fallback")
   fallbackReason   String?  @map("fallback_reason") @db.VarChar(255)
   createdAt        DateTime @default(now()) @map("created_at")
-  
+
   @@index([userId], name: "idx_user")
   @@index([createdAt], name: "idx_date")
   @@index([feature], name: "idx_feature")
@@ -262,17 +273,17 @@ model AiCreditLog {
 }
 
 model AiCreditDailySummary {
-  id            BigInt   @id @default(autoincrement()) @db.BigInt
-  summaryDate   DateTime @map("summary_date") @db.Date
-  userId        String   @map("user_id") @db.VarChar(36)
-  userRole      String   @map("user_role") @db.VarChar(20)
-  feature       String   @db.VarChar(100)
-  modelName     String   @map("model_name") @db.VarChar(100)
-  callCount     Int      @default(0) @map("call_count") @db.Integer
-  totalTokens   BigInt   @default(0) @map("total_tokens") @db.BigInt
-  totalCostUsd  Decimal  @default(0) @map("total_cost_usd") @db.Decimal(12, 6)
-  updatedAt     DateTime @updatedAt @map("updated_at")
-  
+  id           BigInt   @id @default(autoincrement()) @db.BigInt
+  summaryDate  DateTime @map("summary_date") @db.Date
+  userId       String   @map("user_id") @db.VarChar(36)
+  userRole     String   @map("user_role") @db.VarChar(20)
+  feature      String   @db.VarChar(100)
+  modelName    String   @map("model_name") @db.VarChar(100)
+  callCount    Int      @default(0) @map("call_count") @db.Integer
+  totalTokens  BigInt   @default(0) @map("total_tokens") @db.BigInt
+  totalCostUsd Decimal  @default(0) @map("total_cost_usd") @db.Decimal(12, 6)
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
   @@unique([summaryDate, userId, feature, modelName], name: "uq_daily")
   @@index([summaryDate, userId], name: "idx_date_user")
   @@map("ai_credit_daily_summary")
@@ -296,27 +307,227 @@ model Admin {
   lastLogin    DateTime? @map("last_login")
   createdAt    DateTime  @default(now()) @map("created_at")
   updatedAt    DateTime  @updatedAt @map("updated_at")
-  
-  inviter      Admin?    @relation("AdminInviter", fields: [invitedBy], references: [id], onDelete: SetNull)
-  invitees     Admin[]   @relation("AdminInviter")
-  sentInvites  AdminInvite[]
-  
+
+  inviter     Admin?        @relation("AdminInviter", fields: [invitedBy], references: [id], onDelete: SetNull)
+  invitees    Admin[]       @relation("AdminInviter")
+  sentInvites AdminInvite[]
+
   @@map("admins")
 }
 
-model AdminInvite {
+model School {
+  id         BigInt   @id @default(autoincrement()) @db.BigInt
+  name       String   @db.VarChar(150)
+  schoolCode String   @unique @map("school_code") @db.VarChar(12)
+  boards     String   @default("") @db.Text
+  city       String?  @db.VarChar(100)
+  status     String   @default("TRIAL") @db.VarChar(12)
+  logoUrl    String?  @map("logo_url") @db.VarChar(500)
+  createdVia String   @default("SALES") @map("created_via") @db.VarChar(10)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  licence       SchoolLicence?
+  admins        SchoolAdmin[]
+  users         User[]
+  teachers      Teacher[]
+  auditEntries  SchoolAuditLog[]
+  academicYears AcademicYear[]
+  gradeSubjects SchoolGradeSubject[]
+  sections      SchoolSection[]
+  classes       SchoolClass[]
+  invites       SchoolInvite[]
+  joinRequests  JoinRequest[]
+
+  @@map("schools")
+}
+
+model SchoolLicence {
+  id          BigInt    @id @default(autoincrement()) @db.BigInt
+  schoolId    BigInt    @unique @map("school_id") @db.BigInt
+  plan        String    @db.VarChar(10)
+  maxStudents Int       @map("max_students")
+  startsAt    DateTime  @map("starts_at") @db.Timestamptz(6)
+  endsAt      DateTime? @map("ends_at") @db.Timestamptz(6)
+  trialEndsAt DateTime? @map("trial_ends_at") @db.Timestamptz(6)
+  invoiceRef  String?   @map("invoice_ref") @db.VarChar(100)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@map("school_licences")
+}
+
+model SchoolAdmin {
+  id              BigInt    @id @default(autoincrement()) @db.BigInt
+  schoolId        BigInt    @map("school_id") @db.BigInt
+  name            String    @db.VarChar(100)
+  email           String    @unique @db.VarChar(255)
+  passwordHash    String?   @map("password_hash") @db.VarChar(255)
+  inviteTokenHash String?   @unique @map("invite_token_hash") @db.VarChar(64)
+  inviteExpiresAt DateTime? @map("invite_expires_at") @db.Timestamptz(6)
+  passwordSetAt   DateTime? @map("password_set_at") @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  school         School         @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  createdInvites SchoolInvite[] @relation("SchoolInviteCreator")
+
+  @@map("school_admins")
+}
+
+model AcademicYear {
   id        BigInt   @id @default(autoincrement()) @db.BigInt
-  email     String   @db.VarChar(320)
+  schoolId  BigInt   @map("school_id") @db.BigInt
+  label     String   @db.VarChar(20)
+  startDate DateTime @map("start_date") @db.Date
+  endDate   DateTime @map("end_date") @db.Date
+  status    String   @default("ACTIVE") @db.VarChar(10)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  school   School          @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  sections SchoolSection[]
+
+  @@unique([schoolId, label])
+  @@index([schoolId])
+  @@map("academic_years")
+}
+
+model SchoolGradeSubject {
+  id        BigInt   @id @default(autoincrement()) @db.BigInt
+  schoolId  BigInt   @map("school_id") @db.BigInt
+  grade     String   @db.VarChar(10)
+  board     String   @db.VarChar(30)
+  subjectId String   @map("subject_id") @db.VarChar(60)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@unique([schoolId, grade, board, subjectId])
+  @@index([schoolId])
+  @@map("school_grade_subjects")
+}
+
+model SchoolSection {
+  id             BigInt   @id @default(autoincrement()) @db.BigInt
+  schoolId       BigInt   @map("school_id") @db.BigInt
+  academicYearId BigInt   @map("academic_year_id") @db.BigInt
+  grade          String   @db.VarChar(10)
+  label          String   @db.VarChar(10)
+  board          String   @db.VarChar(30)
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  school       School         @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  academicYear AcademicYear   @relation(fields: [academicYearId], references: [id], onDelete: Cascade)
+  classes      SchoolClass[]
+  students     User[]
+  invites      SchoolInvite[]
+
+  @@unique([academicYearId, grade, label])
+  @@index([schoolId])
+  @@map("school_sections")
+}
+
+model SchoolClass {
+  id             BigInt   @id @default(autoincrement()) @db.BigInt
+  schoolId       BigInt   @map("school_id") @db.BigInt
+  sectionId      BigInt   @map("section_id") @db.BigInt
+  subjectId      String   @map("subject_id") @db.VarChar(60)
+  teacherId      BigInt?  @map("teacher_id") @db.BigInt
+  teacherClassId BigInt?  @map("teacher_class_id") @db.BigInt
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  school       School        @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  section      SchoolSection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  teacher      Teacher?      @relation(fields: [teacherId], references: [id], onDelete: SetNull)
+  teacherClass TeacherClass? @relation(fields: [teacherClassId], references: [id], onDelete: SetNull)
+
+  @@unique([sectionId, subjectId])
+  @@index([schoolId])
+  @@index([teacherId])
+  @@map("school_classes")
+}
+
+model SchoolInvite {
+  id        BigInt    @id @default(autoincrement()) @db.BigInt
+  schoolId  BigInt    @map("school_id") @db.BigInt
+  role      String    @db.VarChar(10)
+  tokenHash String    @unique @map("token_hash") @db.VarChar(64)
+  label     String    @db.VarChar(100)
+  sectionId BigInt?   @map("section_id") @db.BigInt
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  maxUses   Int?      @map("max_uses")
+  useCount  Int       @default(0) @map("use_count")
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdBy BigInt    @map("created_by") @db.BigInt
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  school  School         @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  section SchoolSection? @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+  creator SchoolAdmin    @relation("SchoolInviteCreator", fields: [createdBy], references: [id], onDelete: Cascade)
+
+  @@index([schoolId])
+  @@map("school_invites")
+}
+
+model JoinRequest {
+  id        BigInt    @id @default(autoincrement()) @db.BigInt
+  schoolId  BigInt    @map("school_id") @db.BigInt
+  teacherId BigInt    @map("teacher_id") @db.BigInt
+  status    String    @default("PENDING") @db.VarChar(10)
+  decidedBy BigInt?   @map("decided_by") @db.BigInt
+  decidedAt DateTime? @map("decided_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  school  School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  teacher Teacher @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId])
+  @@map("join_requests")
+}
+
+model EntitlementOverride {
+  id        BigInt    @id @default(autoincrement()) @db.BigInt
+  userType  String    @map("user_type") @db.VarChar(10)
+  userId    String    @map("user_id") @db.VarChar(40)
+  mode      String    @db.VarChar(5)
+  reason    String    @db.VarChar(300)
+  expiresAt DateTime? @map("expires_at") @db.Timestamptz(6)
+  setBy     String?   @map("set_by") @db.VarChar(60)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(6)
+
+  @@map("entitlement_overrides")
+}
+
+model SchoolAuditLog {
+  id        BigInt   @id @default(autoincrement()) @db.BigInt
+  actorType String   @map("actor_type") @db.VarChar(15)
+  actorId   String?  @map("actor_id") @db.VarChar(40)
+  action    String   @db.VarChar(60)
+  schoolId  BigInt?  @map("school_id") @db.BigInt
+  target    String?  @db.VarChar(100)
+  meta      Json?    @db.JsonB
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  school School? @relation(fields: [schoolId], references: [id], onDelete: SetNull)
+
+  @@map("school_audit_log")
+}
+
+model AdminInvite {
+  id        BigInt    @id @default(autoincrement()) @db.BigInt
+  email     String    @db.VarChar(320)
   role      AdminRole
-  tokenHash String   @map("token_hash") @db.VarChar(255)
-  invitedBy BigInt   @map("invited_by") @db.BigInt
-  isUsed    Boolean  @default(false) @map("is_used")
-  expiresAt DateTime @map("expires_at")
+  tokenHash String    @map("token_hash") @db.VarChar(255)
+  invitedBy BigInt    @map("invited_by") @db.BigInt
+  isUsed    Boolean   @default(false) @map("is_used")
+  expiresAt DateTime  @map("expires_at")
   usedAt    DateTime? @map("used_at")
-  createdAt DateTime @default(now()) @map("created_at")
-  
-  inviter   Admin    @relation(fields: [invitedBy], references: [id], onDelete: Cascade)
-  
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  inviter Admin @relation(fields: [invitedBy], references: [id], onDelete: Cascade)
+
   @@index([tokenHash], name: "idx_token")
   @@index([email], name: "idx_email")
   @@map("admin_invites")
@@ -372,13 +583,13 @@ model PracticeTest {
   childId       String   @map("child_id")
   subject       String
   topic         String
-  complexity    String   // Easy, Medium, Hard, Mixed
+  complexity    String // Easy, Medium, Hard, Mixed
   questionsJson String   @map("questions_json") // JSON array with correct_answer (server-only)
   totalMarks    Int      @map("total_marks")
   durationMins  Int      @default(15) @map("duration_mins")
   createdAt     DateTime @default(now()) @map("created_at")
 
-  child    User             @relation(fields: [childId], references: [id], onDelete: Cascade)
+  child    User              @relation(fields: [childId], references: [id], onDelete: Cascade)
   attempts PracticeAttempt[]
 
   @@index([childId], name: "idx_pt_child")
@@ -387,17 +598,17 @@ model PracticeTest {
 }
 
 model PracticeAttempt {
-  id              String    @id @default(uuid())
-  practiceTestId  String    @map("practice_test_id")
-  childId         String    @map("child_id")
-  answersJson     String    @map("answers_json")  // [{questionId, answer}]
-  feedbackJson    String?   @map("feedback_json") // Full AI feedback JSON
-  score           Float?                          // Percentage 0-100
-  marksAwarded    Int?      @map("marks_awarded")
-  marksPossible   Int?      @map("marks_possible")
-  timeTakenSecs   Int?      @map("time_taken_secs")
-  completedAt     DateTime? @map("completed_at")
-  createdAt       DateTime  @default(now()) @map("created_at")
+  id             String    @id @default(uuid())
+  practiceTestId String    @map("practice_test_id")
+  childId        String    @map("child_id")
+  answersJson    String    @map("answers_json") // [{questionId, answer}]
+  feedbackJson   String?   @map("feedback_json") // Full AI feedback JSON
+  score          Float? // Percentage 0-100
+  marksAwarded   Int?      @map("marks_awarded")
+  marksPossible  Int?      @map("marks_possible")
+  timeTakenSecs  Int?      @map("time_taken_secs")
+  completedAt    DateTime? @map("completed_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
 
   test  PracticeTest @relation(fields: [practiceTestId], references: [id], onDelete: Cascade)
   child User         @relation(fields: [childId], references: [id], onDelete: Cascade)
@@ -415,23 +626,29 @@ model PracticeAttempt {
 // - NEVER mix Teacher sessions with Admin or Student sessions
 
 model Teacher {
-  id            BigInt    @id @default(autoincrement()) @db.BigInt
-  name          String    @db.VarChar(255)
-  email         String    @unique @db.VarChar(320)
-  passwordHash  String    @map("password_hash") @db.VarChar(255)
-  schoolName    String    @map("school_name") @db.VarChar(255)
-  mobile        String?   @db.VarChar(512)
-  isActive      Boolean   @default(true) @map("is_active")
-  emailVerified Boolean   @default(false) @map("email_verified")
-  trialEndsAt   DateTime? @map("trial_ends_at")
-  subscriptionStatus String @default("TRIAL") @map("subscription_status") @db.VarChar(20)
-  lastLogin     DateTime? @map("last_login")
-  createdAt     DateTime  @default(now()) @map("created_at")
-  updatedAt     DateTime  @updatedAt @map("updated_at")
+  id                 BigInt    @id @default(autoincrement()) @db.BigInt
+  name               String    @db.VarChar(255)
+  email              String    @unique @db.VarChar(320)
+  passwordHash       String    @map("password_hash") @db.VarChar(255)
+  schoolName         String    @map("school_name") @db.VarChar(255)
+  mobile             String?   @db.VarChar(512)
+  isActive           Boolean   @default(true) @map("is_active")
+  emailVerified      Boolean   @default(false) @map("email_verified")
+  trialEndsAt        DateTime? @map("trial_ends_at")
+  subscriptionStatus String    @default("TRIAL") @map("subscription_status") @db.VarChar(20)
+  schoolId           BigInt?   @map("school_id") @db.BigInt
+  schoolStatus       String?   @map("school_status") @db.VarChar(10)
+  lastLogin          DateTime? @map("last_login")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
 
-  classes     TeacherClass[]
-  assignments TeacherAssignment[]
+  classes       TeacherClass[]
+  assignments   TeacherAssignment[]
+  schoolClasses SchoolClass[]
+  joinRequests  JoinRequest[]
+  school        School?             @relation(fields: [schoolId], references: [id], onDelete: SetNull)
 
+  @@index([schoolId], map: "idx_teachers_school_id")
   @@map("teachers")
 }
 
@@ -444,11 +661,12 @@ model TeacherClass {
   academicYear String   @default("2024-25") @map("academic_year") @db.VarChar(20)
   createdAt    DateTime @default(now()) @map("created_at")
 
-  teacher     Teacher               @relation(fields: [teacherId], references: [id], onDelete: Cascade)
-  subjects    TeacherClassSubject[]
-  enrollments ClassEnrollment[]
-  assignments TeacherAssignment[]
-  inviteTokens ClassInviteToken[]
+  teacher       Teacher               @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  subjects      TeacherClassSubject[]
+  enrollments   ClassEnrollment[]
+  assignments   TeacherAssignment[]
+  inviteTokens  ClassInviteToken[]
+  schoolClasses SchoolClass[]
 
   @@index([teacherId], name: "idx_tc_teacher")
   @@map("teacher_classes")
@@ -562,40 +780,40 @@ model ClassInviteToken {
 }
 
 model TeacherQuestionBank {
-  id          BigInt   @id @default(autoincrement()) @db.BigInt
-  teacherId   BigInt   @map("teacher_id") @db.BigInt
-  subject     String   @db.VarChar(100)
-  grade       String   @db.VarChar(5)
-  board       String   @db.VarChar(20)
-  questionJson Json    @map("question_json")
-  usedCount   Int      @default(0) @map("used_count") @db.Integer
-  createdAt   DateTime @default(now()) @map("created_at")
+  id           BigInt   @id @default(autoincrement()) @db.BigInt
+  teacherId    BigInt   @map("teacher_id") @db.BigInt
+  subject      String   @db.VarChar(100)
+  grade        String   @db.VarChar(5)
+  board        String   @db.VarChar(20)
+  questionJson Json     @map("question_json")
+  usedCount    Int      @default(0) @map("used_count") @db.Integer
+  createdAt    DateTime @default(now()) @map("created_at")
 
   @@index([teacherId, subject], name: "idx_qb_teacher_subject")
   @@map("teacher_question_bank")
 }
 
 model ParentCommunicationLog {
-  id            BigInt   @id @default(autoincrement()) @db.BigInt
-  teacherId     BigInt   @map("teacher_id") @db.BigInt
-  childId       String   @map("child_id") @db.VarChar(36)
-  parentEmail   String   @map("parent_email") @db.VarChar(320)
-  messageType   String   @map("message_type") @db.VarChar(50)
-  subject       String   @db.VarChar(255)
-  sentAt        DateTime @default(now()) @map("sent_at")
+  id          BigInt   @id @default(autoincrement()) @db.BigInt
+  teacherId   BigInt   @map("teacher_id") @db.BigInt
+  childId     String   @map("child_id") @db.VarChar(36)
+  parentEmail String   @map("parent_email") @db.VarChar(320)
+  messageType String   @map("message_type") @db.VarChar(50)
+  subject     String   @db.VarChar(255)
+  sentAt      DateTime @default(now()) @map("sent_at")
 
   @@index([teacherId, childId], name: "idx_pcl_teacher_child")
   @@map("parent_communication_logs")
 }
 
 model ParentSession {
-  id          BigInt   @id @default(autoincrement()) @db.BigInt
-  parentId    String   @map("parent_id") @db.VarChar(64)
-  loggedInAt  DateTime @default(now()) @map("logged_in_at")
-  ipAddress   String?  @map("ip_address") @db.VarChar(100)
-  userAgent   String?  @map("user_agent") @db.VarChar(500)
+  id         BigInt   @id @default(autoincrement()) @db.BigInt
+  parentId   String   @map("parent_id") @db.VarChar(64)
+  loggedInAt DateTime @default(now()) @map("logged_in_at")
+  ipAddress  String?  @map("ip_address") @db.VarChar(100)
+  userAgent  String?  @map("user_agent") @db.VarChar(500)
 
-  parent      User     @relation("ParentSessions", fields: [parentId], references: [id], onDelete: Cascade)
+  parent User @relation("ParentSessions", fields: [parentId], references: [id], onDelete: Cascade)
 
   @@index([parentId], name: "idx_parent_session_parent")
   @@map("parent_sessions")
@@ -643,23 +861,24 @@ model Notification {
 }
 
 model TeacherVerificationToken {
-  id         BigInt   @id @default(autoincrement()) @db.BigInt
-  teacherId  BigInt   @map("teacher_id") @db.BigInt
-  tokenHash  String   @unique @map("token_hash") @db.VarChar(255)
-  expiresAt  DateTime @map("expires_at")
-  createdAt  DateTime @default(now()) @map("created_at")
+  id        BigInt   @id @default(autoincrement()) @db.BigInt
+  teacherId BigInt   @map("teacher_id") @db.BigInt
+  tokenHash String   @unique @map("token_hash") @db.VarChar(255)
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
 
   @@index([tokenHash], name: "idx_tvt_token")
   @@map("teacher_verification_tokens")
 }
 
- model StudentSession {
+model StudentSession {
   id           BigInt    @id @default(autoincrement()) @db.BigInt
   childId      String    @map("child_id") @db.VarChar(36)
   startedAt    DateTime  @default(now()) @map("started_at")
   endedAt      DateTime? @map("ended_at")
   durationSecs Int?      @map("duration_secs")
   pageViews    Int       @default(0) @map("page_views")
+
   @@map("student_sessions")
 }
 
@@ -717,13 +936,13 @@ model StudentBadge {
 }
 
 model StudentPreferences {
-  childId        String   @id @map("child_id") @db.VarChar(64)
-  dashboardTheme String   @default("classic") @map("dashboard_theme") @db.VarChar(30)
-  comicTheme     String   @default("none") @map("comic_theme") @db.VarChar(30)
-  avatarJson     String?  @map("avatar_json") @db.Text
-  gamificationOn Boolean  @default(true) @map("gamification_on")
+  childId          String   @id @map("child_id") @db.VarChar(64)
+  dashboardTheme   String   @default("classic") @map("dashboard_theme") @db.VarChar(30)
+  comicTheme       String   @default("none") @map("comic_theme") @db.VarChar(30)
+  avatarJson       String?  @map("avatar_json") @db.Text
+  gamificationOn   Boolean  @default(true) @map("gamification_on")
   responseLanguage String   @default("en") @map("response_language") @db.VarChar(10)
-  updatedAt      DateTime @updatedAt @map("updated_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
 
   @@map("student_preferences")
 }

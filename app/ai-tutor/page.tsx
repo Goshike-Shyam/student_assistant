@@ -1,6 +1,7 @@
 'use client';
 
 import { RefreshCw, Sparkles, Send } from 'lucide-react';
+import { FullOverlay } from '@/components/shared/loaders';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -206,6 +207,7 @@ export default function AiTutorPage() {
 
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-10 sm:px-6 lg:px-8">
+      <FullOverlay visible={loading} message="Generating your response…" subMessage="This usually takes 5–15 seconds" accentColor="blue" />
       <div className="mx-auto max-w-[1480px] space-y-8">
         <section className="rounded-[2rem] border border-slate-200/80 bg-white/95 p-6 shadow-xl shadow-slate-200/40">
           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">

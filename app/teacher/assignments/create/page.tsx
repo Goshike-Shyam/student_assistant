@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { ArrowLeft, Sparkles, Send } from 'lucide-react'
+import { FullOverlay, InlineSpinner } from '@/components/shared/loaders'
 import { getSubjectsByBoardAndGrade } from '@/lib/subjects-seed'
 import { getSubjectLabel } from '@/lib/subjects/config'
 
@@ -189,6 +190,7 @@ export default function CreateAssignmentPage() {
 
   return (
     <main className="p-8 max-w-2xl mx-auto">
+      <FullOverlay visible={generating} message="Building your assignment…" subMessage="This usually takes 5–15 seconds" accentColor="slate" />
       <button
         onClick={() => router.back()}
         aria-label="Go back"

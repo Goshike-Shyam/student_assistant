@@ -6,6 +6,7 @@ import { useSearchParams } from 'next/navigation'
 import { CheckCircle } from 'lucide-react'
 import { AppLogo } from '@/components/ui/app-logo'
 import { PasswordInput } from '@/components/shared/PasswordInput'
+import { InlineSpinner } from '@/components/shared/loaders'
 
 export default function TeacherLoginPage() {
   const searchParams = useSearchParams()
@@ -195,13 +196,18 @@ export default function TeacherLoginPage() {
                 />
               </div>
 
-              <button
+              <InlineSpinner
                 type="submit"
-                disabled={loading}
-                className="w-full min-h-[44px] bg-[#006e2f] text-white font-semibold rounded-xl py-3 hover:bg-[#005828] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#006e2f] focus-visible:ring-offset-2 disabled:opacity-60"
-              >
-                {loading ? 'Signing in…' : 'Sign In'}
-              </button>
+                loading={loading}
+                label="Sign In"
+                loadingLabel="Signing in"
+                style={{
+                  background: '#006e2f',
+                  color: '#fff',
+                  border: 'none',
+                  width: '100%',
+                }}
+              />
 
               {/* Manual resend link */}
               <p className="text-center text-xs text-gray-500 dark:text-slate-400">

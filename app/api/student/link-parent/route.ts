@@ -1,22 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { cookies } from 'next/headers'
 import { prisma } from '@/lib/prismaClient'
 import { linkChildToParent } from '@/lib/family-code'
 import { cacheExpire, cacheIncr, KEY } from '@/lib/cache/provider'
+import { getStudentSession } from '@/lib/student-session'
 
 const LIMIT = 5
 const WINDOW_SECS = 60 * 60
 
 async function resolveUserFromCookie() {
-  const jar = await cookies()
-  const c = jar.get('sa-user-session')?.value
-  if (!c) return null
-  try {
-    const parsed = JSON.parse(c)
-    return String(parsed.userId)
-  } catch {
-    return null
-  }
+  const session = await getStudentSession()
+  return session?.userId ?? null
 }
 
 async function checkLinkRateLimit(childId: string) {

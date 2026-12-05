@@ -36,7 +36,10 @@ import { Label } from '@/components/ui/label';
 import QuestionCard from '@/components/assignments/QuestionCard';
 import { Question } from '@/types/assignments';
 import { useTheme } from '@/lib/theme';
+import { FullOverlay, InlineSpinner, SkeletonBlock } from '@/components/shared/loaders';
 import { getSubjectLabel } from '@/lib/subjects/config'
+import { SubjectLoadError } from '@/components/subjects/SubjectLoadError'
+import { useStudentSubjects } from '@/hooks/useStudentSubjects'
 
 // --- Types --------------------------------------------------------------------
 
@@ -173,10 +176,14 @@ export default function PracticePage() {
   } | null>(null);
 
   // Data
-  const [subjects, setSubjects]           = useState<string[]>([]);
   const [metrics, setMetrics]             = useState<MetricsData | null>(null);
-  const [isLoadingSubjects, setIsLoadingSubjects] = useState(true);
   const [isLoadingMetrics, setIsLoadingMetrics]   = useState(true);
+  const {
+    subjects,
+    loading: isLoadingSubjects,
+    error: subjectsError,
+    retry: retrySubjects,
+  } = useStudentSubjects(childData?.childId ?? null);
 
   // View
   const [view, setView]               = useState<ViewState>('generate');
@@ -186,6 +193,8 @@ export default function PracticePage() {
   const [topic, setTopic]           = useState('');
   const [complexity, setComplexity] = useState<ComplexityLevel>('Medium');
   const [isGenerating, setIsGenerating] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [loadingMsg, setLoadingMsg] = useState('');
   const [generateError, setGenerateError] = useState<string | null>(null);
   const [rateLimitMessage, setRateLimitMessage] = useState<string | null>(null)
 
@@ -227,19 +236,6 @@ export default function PracticePage() {
   useEffect(() => {
     if (!childData) return;
 
-    const fetchSubjects = async () => {
-      try {
-        const res = await fetch(`/api/practice/subjects?childId=${childData.childId}`);
-        if (res.ok) {
-          const data = await res.json();
-          setSubjects(data.subjects ?? []);
-          if ((data.subjects ?? []).length > 0) setActiveSubject(data.subjects[0]);
-        }
-      } catch { /* silent */ } finally {
-        setIsLoadingSubjects(false);
-      }
-    };
-
     const fetchMetrics = async () => {
       try {
         const res = await fetch(`/api/practice/metrics?childId=${childData.childId}`);
@@ -252,9 +248,15 @@ export default function PracticePage() {
       }
     };
 
-    fetchSubjects();
     fetchMetrics();
   }, [childData]);
+
+  useEffect(() => {
+    if (subjectsError) return;
+    setActiveSubject((current) =>
+      current && subjects.includes(current) ? current : subjects[0] ?? null,
+    );
+  }, [subjects, subjectsError]);
 
   // -- Timer --
   useEffect(() => {
@@ -286,6 +288,8 @@ export default function PracticePage() {
     }
     setGenerateError(null);
     setRateLimitMessage(null)
+    setLoading(true);
+    setLoadingMsg('Creating your practice test…');
     setIsGenerating(true);
     try {
       const res = await fetch('/api/practice/generate', {
@@ -322,6 +326,8 @@ export default function PracticePage() {
       setGenerateError(err instanceof Error ? err.message : 'Unknown error');
     } finally {
       setIsGenerating(false);
+      setLoading(false);
+      setLoadingMsg('');
     }
   };
 
@@ -329,6 +335,8 @@ export default function PracticePage() {
   const handleSubmit = async () => {
     if (!practiceTest || !childData) return;
     setSubmitError(null);
+    setLoading(true);
+    setLoadingMsg('Submitting your test…');
     setIsSubmitting(true);
     const answersArray = practiceTest.questions.map((q) => ({
       questionId: q.id,
@@ -356,6 +364,8 @@ export default function PracticePage() {
       setSubmitError(err instanceof Error ? err.message : 'Unknown error');
     } finally {
       setIsSubmitting(false);
+      setLoading(false);
+      setLoadingMsg('');
     }
   };
 
@@ -494,18 +504,20 @@ export default function PracticePage() {
             </div>
           )}
           <div className="flex items-center gap-4 flex-wrap">
-            <Button
+            <InlineSpinner
+              type="button"
+              loading={isSubmitting || loading}
+              label="Submit Test"
+              loadingLabel="Submitting"
               onClick={handleSubmit}
               disabled={!allAnswered || isSubmitting}
-              className="min-h-[44px] px-8 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
-              aria-label={
-                !allAnswered
-                  ? `Submit � ${practiceTest.questions.length - Object.values(answers).filter((a) => a?.trim()).length} questions unanswered`
-                  : 'Submit test'
-              }
-            >
-              {isSubmitting ? 'Submitting�' : 'Submit Test'}
-            </Button>
+              style={{
+                background: !allAnswered || isSubmitting ? '#A5B4FC' : '#2563EB',
+                color: '#fff',
+                border: 'none',
+                minWidth: 180,
+              }}
+            />
             {!allAnswered && (
               <p className="text-sm text-amber-900 font-medium" role="status" aria-live="polite">
                 ?? Answer all questions before submitting
@@ -782,6 +794,13 @@ export default function PracticePage() {
       <div className="max-w-7xl mx-auto px-6 py-10 space-y-8">
 
         {/* Header */}
+        <FullOverlay
+          visible={loading}
+          message={loadingMsg || 'Working on your request…'}
+          subMessage="This usually takes 5–15 seconds"
+          accentColor="blue"
+        />
+
         <div className="flex items-start justify-between flex-wrap gap-4">
           <div>
             <h1 className="text-4xl font-bold text-slate-900 dark:text-slate-100 mb-1">Practice Tests</h1>
@@ -800,9 +819,7 @@ export default function PracticePage() {
         {/* Metrics */}
         <section aria-label="Practice performance metrics">
           {isLoadingMetrics ? (
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6" aria-busy="true" aria-label="Loading metrics�">
-              {[1, 2, 3, 4].map((i) => <div key={i} className="h-28 bg-slate-200 animate-pulse rounded-xl" />)}
-            </div>
+            <SkeletonBlock variant="metric" count={4} className="mb-6" />
           ) : (
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
               {([
@@ -921,11 +938,13 @@ export default function PracticePage() {
                 <h2 className="text-xs font-semibold text-gray-600 dark:text-slate-400 uppercase tracking-wide">Your Subjects</h2>
               </div>
               {isLoadingSubjects ? (
-                <div className="p-4 space-y-2" aria-busy="true" aria-label="Loading subjects�">
-                  {[1, 2, 3].map((i) => <div key={i} className="h-9 bg-slate-100 animate-pulse rounded" />)}
+                <div className="p-4"><SkeletonBlock variant="list" count={3} /></div>
+              ) : subjectsError ? (
+                <div className="p-3">
+                  <SubjectLoadError onRetry={retrySubjects} loading={isLoadingSubjects} />
                 </div>
-              ) : subjects.length === 0 ? (
-                <p className="text-sm text-gray-600 dark:text-slate-400 p-4">
+              ) : childData && subjects.length === 0 ? (
+                <p className="text-sm text-gray-600 dark:text-slate-400 p-4" role="status">
                   No subjects found.{' '}
                   <Link href="/profile" className="underline text-blue-700 hover:text-blue-900 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 rounded">
                     Update your profile
@@ -935,7 +954,7 @@ export default function PracticePage() {
               ) : (
                 <nav className="py-2" aria-label="Practice subjects">
                   {subjects.map((s) => {
-                    const label = getSubjectLabel(String(s)) || s
+                    const label = getSubjectLabel(String(s)) ?? s
 
                     return (
                       <button
@@ -976,6 +995,7 @@ export default function PracticePage() {
                   </Label>
                   <Input
                     id="topic-input"
+                    data-testid="practice-question"
                     placeholder={activeSubject ? 'e.g. Photosynthesis, Fractions�' : 'Select a subject first'}
                     value={topic}
                     onChange={(e) => setTopic(e.target.value)}
@@ -1005,14 +1025,22 @@ export default function PracticePage() {
                 </div>
               </div>
 
-              <Button
+              <InlineSpinner
+                type="button"
+                loading={isGenerating || loading}
+                label="Generate Test"
+                data-testid="generate-practice"
+                loadingLabel="Generating"
                 onClick={handleGenerate}
                 disabled={isGenerating || !topic.trim() || !activeSubject}
-                className="min-h-[44px] px-6 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
-                aria-label={isGenerating ? 'Generating test�' : 'Generate practice test'}
-              >
-                {isGenerating ? 'Generating�' : 'Generate Test'}
-              </Button>
+                style={{
+                  background: isGenerating || loading ? '#A5B4FC' : '#2563EB',
+                  color: '#fff',
+                  border: 'none',
+                  width: '100%',
+                  maxWidth: 200,
+                }}
+              />
 
               {generateError && (() => {
                 const isBusy = generateError.toLowerCase().includes('busy') ||

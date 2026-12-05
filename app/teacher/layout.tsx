@@ -16,6 +16,8 @@ import { TeacherSidebar } from '@/components/teacher/TeacherSidebar'
 import { TeacherBreadcrumbs } from '@/components/teacher/TeacherBreadcrumbs'
 import { TeacherTopBar } from '@/components/teacher/TeacherTopBar'
 import { TrialBanner } from '@/components/shared/TrialBanner'
+import { getAccess } from '@/lib/entitlement'
+import { SchoolTeacherAccessScreen } from '@/components/teacher/SchoolTeacherAccessScreen'
 import { ReactNode } from 'react'
 
 const PUBLIC_TEACHER_PATHS = [
@@ -69,10 +71,34 @@ export default async function TeacherLayout({ children }: TeacherLayoutProps) {
   const teacher = /^\d+$/.test(teacherId)
     ? await prisma.teacher.findUnique({
         where: { id: BigInt(teacherId) },
-        select: { schoolName: true, trialEndsAt: true, subscriptionStatus: true },
+        select: {
+          schoolName: true,
+          schoolId: true,
+          schoolStatus: true,
+          school: { select: { name: true } },
+          trialEndsAt: true,
+          subscriptionStatus: true,
+        },
       })
     : null
-  const teacherSchool = teacher?.schoolName ?? ''
+  const teacherSchool = teacher?.school?.name ?? teacher?.schoolName ?? ''
+  if (teacher?.schoolStatus === 'PENDING' || teacher?.schoolStatus === 'REJECTED') {
+    return (
+      <SchoolTeacherAccessScreen
+        schoolName={teacherSchool || 'your school'}
+        rejected={teacher.schoolStatus === 'REJECTED'}
+      />
+    )
+  }
+  const schoolManaged = Boolean(teacher?.schoolId && teacher.schoolStatus === 'APPROVED')
+  if (schoolManaged && pathname.startsWith('/teacher/classes/create')) redirect('/teacher/classes')
+  const access = await getAccess('teacher', teacherId)
+  if (!access.allowed && (access.reason === 'OVERRIDE_DENY' || access.reason?.startsWith('SCHOOL_'))) {
+    const schoolReason = access.reason === 'SCHOOL_EXPIRED' || access.reason === 'SCHOOL_SUSPENDED'
+      ? '&reason=school'
+      : ''
+    redirect(`/subscribe?role=teacher${schoolReason}`)
+  }
 
   const dynamicLabels: Record<string, string> = {
     create: 'Create Class',
@@ -111,16 +137,19 @@ export default async function TeacherLayout({ children }: TeacherLayoutProps) {
       <TeacherSidebar
         teacherName={teacherName}
         schoolName={teacherSchool}
+        schoolManaged={schoolManaged}
       />
       <div className="flex-1 flex flex-col overflow-hidden">
         <TeacherTopBar
           teacherName={teacherName}
           teacherEmail={teacherEmail}
         />
-        <TrialBanner
-          trialEndsAt={teacher?.trialEndsAt}
-          subscriptionStatus={teacher?.subscriptionStatus}
-        />
+        {access.source === 'PERSONAL' ? (
+          <TrialBanner
+            trialEndsAt={teacher?.trialEndsAt}
+            subscriptionStatus={teacher?.subscriptionStatus}
+          />
+        ) : null}
         {/* Page content */}
         <main className="flex-1 overflow-auto" id="main-content">
           <div className="p-6 pb-0">

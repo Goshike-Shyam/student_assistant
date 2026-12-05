@@ -56,6 +56,51 @@
   --color-bg-lightest: #1e293b;
 }
 
+:root {
+  --loader-bg: #ffffff;
+  --loader-text: #1C1917;
+  --loader-subtext: #78716C;
+  --loader-border: #F3F4F6;
+}
+
+.dark {
+  --loader-bg: #1E293B;
+  --loader-text: #F1F5F9;
+  --loader-subtext: #94A3B8;
+  --loader-border: #334155;
+}
+
+@keyframes sa-spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes sa-shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.sa-spin {
+  animation: sa-spin 0.7s linear infinite;
+}
+
+.sa-shimmer {
+  background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+  background-size: 200% 100%;
+  animation: sa-shimmer 1.4s ease-in-out infinite;
+}
+
+.dark .sa-shimmer {
+  background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%);
+  background-size: 200% 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sa-spin,
+  .sa-shimmer {
+    animation: none;
+  }
+}
+
 * {
   box-sizing: border-box;
 }

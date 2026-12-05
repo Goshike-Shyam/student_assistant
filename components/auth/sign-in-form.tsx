@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { AppLogo } from '@/components/ui/app-logo';
 import { PasswordInput } from '@/components/shared/PasswordInput';
+import { InlineSpinner } from '@/components/shared/loaders';
 
 interface User {
   id?: string;
@@ -150,12 +151,21 @@ export default function SignInForm() {
             />
           </div>
 
-          <button
+          <InlineSpinner
             type="submit"
-            className="btn-3d-green w-full mt-8 px-6 py-3.5 bg-[#006e2f] text-white qs font-bold rounded-xl hover:bg-[#005828] transition-colors flex items-center justify-center gap-2 text-base"
-          >
-            Continue <span className="mat text-xl">arrow_forward</span>
-          </button>
+            loading={!!status && status.includes('Signing in')}
+            label="Continue"
+            loadingLabel="Signing in"
+            style={{
+              background: '#006e2f',
+              color: '#fff',
+              border: 'none',
+              width: '100%',
+              marginTop: 32,
+              fontFamily: 'Quicksand, sans-serif',
+              fontWeight: 700,
+            }}
+          />
 
           {status ? (
             <p role="alert" className={`text-sm text-center ${status.includes('successful') ? 'text-[#006e2f] dark:text-emerald-400' : 'text-[#ba1a1a] dark:text-rose-400'}`}>

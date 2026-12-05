@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prismaClient'
 import bcrypt from 'bcryptjs'
 import { cookies } from 'next/headers'
 import crypto from 'crypto'
+import { getStudentSession } from '@/lib/student-session'
 
 const VERIFY_SECRET = process.env.NEXTAUTH_SECRET || ''
 
@@ -19,21 +20,18 @@ export async function POST(req: NextRequest) {
     if (!password) return NextResponse.json({ error: 'Password required' }, { status: 400 })
 
     const jar = await cookies()
-    const userCookie = jar.get('sa-user-session')?.value
     const teacherCookie = jar.get('sa-teacher-session')?.value
+    const studentSession = await getStudentSession()
 
     let userId: string | null = null
     let role: 'STUDENT' | 'TEACHER' | null = null
     let storedHash: string | null = null
 
-    if (userCookie) {
-      try {
-        const parsed = JSON.parse(userCookie)
-        userId = String(parsed.userId)
-        role = 'STUDENT'
-        const user = await prisma.user.findUnique({ where: { id: userId }, select: { password: true } })
-        storedHash = user?.password ?? null
-      } catch {}
+    if (studentSession) {
+      userId = studentSession.userId
+      role = 'STUDENT'
+      const user = await prisma.user.findUnique({ where: { id: userId }, select: { password: true } })
+      storedHash = user?.password ?? null
     } else if (teacherCookie) {
       // teacher session uses signed token; delegate to teacher-auth where possible
       try {

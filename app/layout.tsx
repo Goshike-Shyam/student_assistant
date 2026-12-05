@@ -17,6 +17,7 @@ import { Analytics } from "@vercel/analytics/next"
 import { Toaster } from 'sonner';
 import { ThemeProvider } from '@/lib/theme';
 import '@/lib/gamification/config';
+import { StudentSchoolAccess } from '@/components/ui/student-school-access';
 
 export const metadata: Metadata = {
   title: 'Student Assistant | Veda AI',
@@ -72,7 +73,9 @@ export default function RootLayout({
         <SiteHeader />
         <Toaster richColors position="top-right" />
         <div id="main-content">
-          <StudentShell>{children}</StudentShell>
+          <StudentSchoolAccess>
+            <StudentShell>{children}</StudentShell>
+          </StudentSchoolAccess>
         </div>
         </ThemeProvider>
       </body>
