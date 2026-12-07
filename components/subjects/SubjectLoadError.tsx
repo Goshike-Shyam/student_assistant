@@ -11,7 +11,7 @@ export function SubjectLoadError({ onRetry, loading }: SubjectLoadErrorProps) {
       className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-800"
       role="alert"
     >
-      <p>Could not load your subjects. Try again.</p>
+      <p>Unable to load your subjects. Please refresh the page.</p>
       <button
         type="button"
         onClick={onRetry}

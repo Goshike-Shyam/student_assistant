@@ -32,7 +32,36 @@ async function getProvider() {
 export async function generatePodcastSegments(script: string, childId: string) {
   const provider = await getProvider()
   console.log(`[TTS Provider for generatePodcastSegments] Generating podcast from ${provider}`)
-  return provider.generatePodcastSegments(script, childId)
+  try {
+    return await provider.generatePodcastSegments(script, childId)
+  } catch (error) {
+    if (activeProvider !== 'edge') throw error
+
+    console.error('[TTS Provider] Edge TTS failed; falling back to Google Cloud TTS', error)
+
+    const { generateTTSAudio } = await import('./tts')
+    const dialogue = provider.parseDialogue(script)
+    const segments = []
+    let totalChars = 0
+
+    for (const segment of dialogue) {
+      const audio = await generateTTSAudio(segment.text, '10', childId)
+      segments.push({
+        speaker: segment.speaker,
+        audioUrl: audio.audioUrl,
+        filePath: audio.filePath,
+        text: segment.text,
+        index: segment.index,
+      })
+      totalChars += segment.text.length
+    }
+
+    return {
+      segments,
+      totalChars,
+      segmentCount: segments.length,
+    }
+  }
 }
 
 export async function generateAnswerAudio(answerText: string, childId: string) {
