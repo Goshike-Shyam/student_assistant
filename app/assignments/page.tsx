@@ -255,7 +255,7 @@ export default function AssignmentsPage() {
                   <SubjectLoadError onRetry={retrySubjects} loading={subjectsLoading} />
                 )}
 
-                {!subjectsLoading && !subjectsError && subjects.length === 0 && (
+                {userId && !subjectsLoading && !subjectsError && subjects.length === 0 && (
                   <div className="bg-amber-50 border border-amber-200 rounded-lg p-6 text-center space-y-3" role="status">
                     <p className="text-amber-900 font-medium">No subjects found.</p>
                     <p className="text-sm text-amber-700">

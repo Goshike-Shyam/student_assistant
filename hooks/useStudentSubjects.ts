@@ -61,7 +61,7 @@ export function useStudentSubjects(studentId: string | null) {
         studentId,
         subjects: [],
         loading: false,
-        error: 'Could not load your subjects. Try again.',
+        error: 'Unable to load your subjects. Please refresh the page.',
       })
     }
   }, [studentId])
