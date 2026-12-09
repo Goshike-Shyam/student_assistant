@@ -119,6 +119,7 @@ function LinkParentSection({ isLinked, onLinked }: { isLinked: boolean; onLinked
 
 export default function StudentSettingsPage() {
   const [childId, setChildId] = useState<string | null>(null)
+  const [identity, setIdentity] = useState<{ email: string; schoolCode: string | null; admissionNo: string | null } | null>(null)
   const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS)
   const [board, setBoard] = useState('CBSE')
   const [grade, setGrade] = useState(9)
@@ -149,6 +150,11 @@ export default function StudentSettingsPage() {
           responseLanguage: prefsData.responseLanguage ?? 'en',
         })
         setIsLinked(!!profileData.parentLinked)
+        setIdentity({
+          email: profileData.email ?? '',
+          schoolCode: profileData.schoolCode ?? null,
+          admissionNo: profileData.admissionNo ?? null,
+        })
         document.documentElement.setAttribute('data-gtheme', prefsData.dashboardTheme ?? 'classic')
       })
       .catch(() => {
@@ -198,6 +204,20 @@ export default function StudentSettingsPage() {
           <h1 className="text-3xl font-bold text-slate-900">Student Settings</h1>
           <p className="mt-2 text-sm text-slate-600">Personalize your avatar and dashboard while controlling gamification participation.</p>
         </section>
+
+        {identity ? (
+          <section className="rounded-2xl border border-slate-200 bg-white/95 p-6 shadow-sm" aria-labelledby="student-identity-heading">
+            <h2 id="student-identity-heading" className="text-lg font-semibold text-slate-900">Account identity</h2>
+            {identity.email.toLowerCase().endsWith('.students.invalid') ? (
+              <p className="mt-2 text-sm text-slate-600">Signed in with school code {identity.schoolCode ?? 'unavailable'} and admission number {identity.admissionNo ?? 'unavailable'}.</p>
+            ) : (
+              <div className="mt-3 max-w-lg">
+                <label htmlFor="student-email" className="mb-1 block text-sm font-medium text-slate-700">Email address</label>
+                <input id="student-email" readOnly value={identity.email} className="min-h-[44px] w-full rounded-lg border border-slate-300 bg-slate-50 px-3 text-sm text-slate-700" />
+              </div>
+            )}
+          </section>
+        ) : null}
 
         <section className="rounded-2xl border border-slate-200 bg-white/95 p-6 space-y-4 shadow-sm">
           <div className="flex items-center justify-between gap-4">

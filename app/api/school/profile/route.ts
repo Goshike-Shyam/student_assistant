@@ -9,7 +9,7 @@ export async function GET(request: NextRequest) {
   if (!guarded.ok) return guarded.response
   const school = await prisma.school.findUnique({
     where: { id: guarded.context.schoolId },
-    select: { id: true, name: true, city: true, boards: true, logoUrl: true },
+    select: { id: true, name: true, city: true, boards: true, logoUrl: true, openStudentJoin: true, openTeacherJoin: true },
   })
   if (!school) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   return NextResponse.json({ ...school, id: school.id.toString(), boards: schoolBoards(school.boards) })
@@ -27,7 +27,13 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: 'Invalid request body' }, { status: 400 })
   }
 
-  const data: { name?: string; city?: string | null; boards?: string } = {}
+  const data: {
+    name?: string
+    city?: string | null
+    boards?: string
+    openStudentJoin?: boolean
+    openTeacherJoin?: boolean
+  } = {}
   if ('name' in body) {
     if (typeof body.name !== 'string' || !body.name.trim() || body.name.trim().length > 150) {
       return NextResponse.json({ error: 'Name must be 1-150 characters' }, { status: 400 })
@@ -48,6 +54,18 @@ export async function PATCH(request: NextRequest) {
     }
     data.boards = [...new Set(boards as string[])].join(',')
   }
+  if ('openStudentJoin' in body) {
+    if (typeof body.openStudentJoin !== 'boolean') {
+      return NextResponse.json({ error: 'Student code joining must be true or false' }, { status: 400 })
+    }
+    data.openStudentJoin = body.openStudentJoin
+  }
+  if ('openTeacherJoin' in body) {
+    if (typeof body.openTeacherJoin !== 'boolean') {
+      return NextResponse.json({ error: 'Teacher code joining must be true or false' }, { status: 400 })
+    }
+    data.openTeacherJoin = body.openTeacherJoin
+  }
   if (Object.keys(data).length === 0) {
     return NextResponse.json({ error: 'No valid profile fields provided' }, { status: 400 })
   }
@@ -56,15 +74,30 @@ export async function PATCH(request: NextRequest) {
     const school = await prisma.school.update({
       where: { id: guarded.context.schoolId },
       data,
-      select: { id: true, name: true, city: true, boards: true, logoUrl: true },
+      select: { id: true, name: true, city: true, boards: true, logoUrl: true, openStudentJoin: true, openTeacherJoin: true },
     })
-    logSchoolAudit({
-      actorType: 'SCHOOL_ADMIN',
-      actorId: guarded.context.adminId.toString(),
-      schoolId: guarded.context.schoolId,
-      action: 'PROFILE_UPDATED',
-      target: 'school',
-    })
+    if (data.name !== undefined || data.city !== undefined || data.boards !== undefined) {
+      logSchoolAudit({
+        actorType: 'SCHOOL_ADMIN',
+        actorId: guarded.context.adminId.toString(),
+        schoolId: guarded.context.schoolId,
+        action: 'PROFILE_UPDATED',
+        target: 'school',
+      })
+    }
+    if ('openStudentJoin' in data || 'openTeacherJoin' in data) {
+      logSchoolAudit({
+        actorType: 'SCHOOL_ADMIN',
+        actorId: guarded.context.adminId.toString(),
+        schoolId: guarded.context.schoolId,
+        action: 'JOIN_SETTINGS_UPDATED',
+        target: 'school',
+        meta: {
+          ...(data.openStudentJoin !== undefined ? { openStudentJoin: data.openStudentJoin } : {}),
+          ...(data.openTeacherJoin !== undefined ? { openTeacherJoin: data.openTeacherJoin } : {}),
+        },
+      })
+    }
     return NextResponse.json({ ...school, id: school.id.toString(), boards: schoolBoards(school.boards) })
   } catch (error) {
     return schoolApiError(error, 'school/profile PATCH')

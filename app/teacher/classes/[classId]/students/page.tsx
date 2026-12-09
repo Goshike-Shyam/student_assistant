@@ -13,6 +13,7 @@ interface Student {
   parentEmail: string | null
   grade: number | null
   curriculum: string | null
+  isSchoolStudent: boolean
   enrolledAt: string
   submissions: Array<{
     assignmentId: string
@@ -56,6 +57,10 @@ export default function ClassStudentsPage() {
   const [searchResults, setSearchResults] = useState<{ id: string; name: string; email: string }[]>([])
   const [enrolling,     setEnrolling]     = useState(false)
   const [removing,      setRemoving]      = useState<string | null>(null)
+  const [resetting,     setResetting]     = useState<string | null>(null)
+  const [temporaryPassword, setTemporaryPassword] = useState('')
+  const [resetError, setResetError] = useState('')
+  const [resetNotice, setResetNotice] = useState('')
   // Success state after enrollment
   const [enrollSuccess,        setEnrollSuccess]        = useState(false)
   const [enrolledStudentName,  setEnrolledStudentName]  = useState('')
@@ -112,6 +117,34 @@ export default function ClassStudentsPage() {
     })
     fetchStudents()
     setRemoving(null)
+  }
+
+  async function resetStudentPassword(student: Student) {
+    if (!window.confirm(`Reset the password for ${student.name}?`)) return
+    setResetting(student.childId)
+    setResetError('')
+    setResetNotice('')
+    setTemporaryPassword('')
+    try {
+      const response = await fetch(`/api/teacher/students/${encodeURIComponent(student.childId)}/reset-password`, { method: 'POST' })
+      const result = await response.json() as { temporaryPassword?: string; error?: string }
+      if (!response.ok || !result.temporaryPassword) throw new Error(result.error ?? 'Unable to reset password.')
+      setTemporaryPassword(result.temporaryPassword)
+    } catch (cause) {
+      setResetError(cause instanceof Error ? cause.message : 'Unable to reset password.')
+    } finally {
+      setResetting(null)
+    }
+  }
+
+  async function copyTemporaryPassword() {
+    try {
+      await navigator.clipboard.writeText(temporaryPassword)
+      setResetNotice('Temporary password copied.')
+    } catch (cause) {
+      console.error('[ClassStudentsPage] Clipboard copy failed:', cause)
+      setResetError('Could not copy the password. Select and copy it manually.')
+    }
   }
 
   if (loading) {
@@ -320,6 +353,16 @@ export default function ClassStudentsPage() {
                       <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                       <span className="sr-only">Remove</span>
                     </button>
+                    {student.isSchoolStudent ? (
+                      <button
+                        type="button"
+                        onClick={() => void resetStudentPassword(student)}
+                        disabled={resetting === student.childId}
+                        className="ml-2 min-h-[36px] rounded-lg border border-amber-300 px-3 py-1.5 text-xs text-amber-800 hover:bg-amber-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 disabled:opacity-60"
+                      >
+                        {resetting === student.childId ? 'Resetting…' : 'Reset password'}
+                      </button>
+                    ) : null}
                   </td>
                 </tr>
               ))}
@@ -327,6 +370,21 @@ export default function ClassStudentsPage() {
           </table>
         </div>
       )}
+      {resetError ? <p role="alert" className="mt-4 text-sm text-red-700">{resetError}</p> : null}
+      {resetNotice ? <p role="status" aria-live="polite" className="mt-4 text-sm text-slate-700">{resetNotice}</p> : null}
+      {temporaryPassword ? (
+        <div role="dialog" aria-modal="true" aria-labelledby="temporary-password-title" className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-xl">
+            <h2 id="temporary-password-title" className="text-lg font-semibold">Temporary password</h2>
+            <p className="text-sm text-slate-600">Share this password securely. It is shown only once and the student must change it at sign-in.</p>
+            <input aria-label="Temporary password" readOnly value={temporaryPassword} onFocus={(event) => event.currentTarget.select()} className="min-h-[44px] w-full rounded-lg border px-3 font-mono" />
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => { setTemporaryPassword(''); setResetError(''); setResetNotice('') }} className="min-h-[44px] rounded-lg border px-4">Close</button>
+              <button type="button" onClick={() => void copyTemporaryPassword()} className="min-h-[44px] rounded-lg bg-blue-700 px-4 font-semibold text-white">Copy</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </main>
   )
 }

@@ -15,7 +15,10 @@ export async function GET() {
   const userId = await resolveUserFromCookie()
   if (!userId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  const user = await prisma.user.findUnique({ where: { id: userId } })
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    include: { school: { select: { schoolCode: true } } },
+  })
   if (!user) return NextResponse.json({ error: 'Profile not found' }, { status: 404 })
 
   const childSubjects = await prisma.childSubject.findMany({ where: { childId: userId }, select: { subjectName: true } })
@@ -24,6 +27,9 @@ export async function GET() {
   return NextResponse.json({
     childId: user.id,
     name: user.name,
+    email: user.email,
+    admissionNo: user.admissionNo,
+    schoolCode: user.school?.schoolCode ?? null,
     schoolName: user.location ?? '',
     grade: user.grade?.toString() ?? '10',
     board: user.curriculum ?? 'CBSE',

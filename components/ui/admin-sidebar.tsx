@@ -21,6 +21,7 @@ export function AdminSidebar() {
     { id: 'financials', label: 'Financials', icon: 'account_balance_wallet', href: '/admin/financials' as Route },
     { id: 'users', label: 'User Management', icon: 'manage_accounts', href: '/admin/users' as Route },
     { id: 'schools', label: 'Schools', icon: <Building2 size={18} aria-hidden="true" />, href: '/admin/schools' as Route },
+    { id: 'school-leads', label: 'Leads', icon: <Building2 size={18} aria-hidden="true" />, href: '/admin/schools/leads' as Route },
     { id: 'feedback', label: 'Feedback', icon: 'chat', href: '/admin/feedback' as Route },
     { id: 'link-parent', label: 'Link Parent-Child', icon: 'link', href: '/admin/link-parent' as Route },
     { id: 'podcast-access', label: 'Podcast Access', icon: <Volume2 size={18} aria-hidden="true" />, href: '/admin/features/podcast' as Route },

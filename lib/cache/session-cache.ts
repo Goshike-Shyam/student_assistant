@@ -23,6 +23,11 @@ export interface CachedTeacherProfile {
   classIds: string[]
 }
 
+export interface CachedSchoolBadge {
+  name: string
+  logoUrl: string | null
+}
+
 export async function getCachedStudentProfile(childId: string): Promise<CachedStudentProfile | null> {
   return cacheGet<CachedStudentProfile>(KEY.studentProfile(childId))
 }
@@ -46,4 +51,19 @@ export async function setCachedTeacherProfile(teacherId: string, profile: Cached
 
 export async function invalidateTeacherCache(teacherId: string): Promise<void> {
   await cacheDel(KEY.teacherProfile(teacherId))
+}
+
+export async function getCachedSchoolBadge(schoolId: string | bigint): Promise<CachedSchoolBadge | null> {
+  return cacheGet<CachedSchoolBadge>(KEY.schoolBadge(schoolId))
+}
+
+export async function setCachedSchoolBadge(
+  schoolId: string | bigint,
+  badge: CachedSchoolBadge,
+): Promise<void> {
+  await cacheSet(KEY.schoolBadge(schoolId), badge, SESSION_TTL)
+}
+
+export async function invalidateSchoolBadgeCache(schoolId: string | bigint): Promise<void> {
+  await cacheDel(KEY.schoolBadge(schoolId))
 }

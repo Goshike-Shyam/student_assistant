@@ -44,6 +44,8 @@ export interface AccessResult {
   reason?: EntitlementReason
   trialEndsAt?: Date | string | null
   schoolName?: string
+  schoolId?: string
+  mustChangePassword?: boolean
 }
 
 function isOverrideActive(override: EntitlementOverrideInput | null | undefined, now: Date): boolean {
@@ -102,6 +104,7 @@ function personalRule(personal: PersonalAccess, now: Date): AccessResult {
 export async function getAccess(userType: EntitlementUserType, id: string): Promise<AccessResult> {
   const now = new Date()
   let personal: PersonalAccess = { status: null, trialEndsAt: null }
+  let mustChangePassword = false
 
   try {
     let schoolId: bigint | null = null
@@ -125,12 +128,14 @@ export async function getAccess(userType: EntitlementUserType, id: string): Prom
           parentEmail: true,
           subscriptionStatus: true,
           trialEndsAt: true,
+          mustChangePassword: true,
         },
       })
       if (!user) return personalRule(personal, now)
       schoolId = user.schoolId
       parentEmail = user.email
       personal = { status: user.subscriptionStatus, trialEndsAt: user.trialEndsAt }
+      mustChangePassword = userType === 'student' && user.mustChangePassword
     }
 
     const override = await prisma.entitlementOverride.findFirst({
@@ -194,7 +199,7 @@ export async function getAccess(userType: EntitlementUserType, id: string): Prom
         }
       }
     }
-    return evaluateAccess({
+    const result = evaluateAccess({
       now,
       override: override && (override.mode === 'ALLOW' || override.mode === 'DENY')
         ? { ...override, mode: override.mode }
@@ -202,9 +207,12 @@ export async function getAccess(userType: EntitlementUserType, id: string): Prom
       school,
       personal,
     })
+    const withSchool = schoolId === null ? result : { ...result, schoolId: schoolId.toString() }
+    return userType === 'student' ? { ...withSchool, mustChangePassword } : withSchool
   } catch (error) {
     console.error(`[Entitlement] Failed to load ${userType} access; using personal plan:`, error)
-    return personalRule(personal, now)
+    const result = personalRule(personal, now)
+    return userType === 'student' ? { ...result, mustChangePassword } : result
   }
 }
 

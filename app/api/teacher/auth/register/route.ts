@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prismaClient'
-import { hashPassword, validatePasswordStrength, generateInviteToken, hashToken } from '@/lib/admin-auth'
-import { sendTeacherVerificationEmail } from '@/lib/email'
+import { validatePasswordStrength } from '@/lib/admin-auth'
 import { createNotification } from '@/lib/notifications'
+import {
+  createTeacherWithVerification,
+  prepareTeacherRegistration,
+  sendTeacherVerification,
+} from '@/lib/teacher-registration'
 
 export async function POST(request: NextRequest) {
   try {
@@ -36,37 +40,20 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const passwordHash = await hashPassword(password)
+    const prepared = await prepareTeacherRegistration(password)
     const trialEndsAt = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000)
-    const verifyToken = generateInviteToken()
-    const tokenHash = hashToken(verifyToken)
-    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000) // 24 hours
 
     // Create teacher and verification token in transaction
     const teacher = await prisma.$transaction(async (tx) => {
-      const t = await tx.teacher.create({
-        data: {
-          name: name.trim(),
-          email: emailNorm,
-          passwordHash,
-          schoolName: schoolName.trim(),
-          mobile: mobile?.trim() ?? null,
-          isActive: true,
-          emailVerified: false,
-          trialEndsAt,
-          subscriptionStatus: 'TRIAL',
-        },
-      })
+      const created = await createTeacherWithVerification(tx, {
+        name: name.trim(),
+        email: emailNorm,
+        schoolName: schoolName.trim(),
+        mobile: mobile?.trim() ?? null,
+        trialEndsAt,
+      }, prepared)
 
-      await tx.teacherVerificationToken.create({
-        data: {
-          teacherId: t.id,
-          tokenHash,
-          expiresAt,
-        },
-      })
-
-      return t
+      return created
     })
 
     const superAdmin = await prisma.admin.findFirst({
@@ -87,13 +74,9 @@ export async function POST(request: NextRequest) {
     }
 
     // Send verification email — isolated so account creation is never rolled back on email failure
-    let emailSent = false
-    try {
-      await sendTeacherVerificationEmail(emailNorm, name.trim(), verifyToken)
-      emailSent = true
+    const emailSent = await sendTeacherVerification(emailNorm, name.trim(), prepared.verifyToken)
+    if (emailSent) {
       console.log('[teacher/register] Verification email sent to:', emailNorm)
-    } catch (emailErr) {
-      console.error('[teacher/register] Email send FAILED (account still created):', emailErr)
     }
 
     return NextResponse.json(

@@ -90,6 +90,9 @@ export function middleware(req: NextRequest) {
     '/parent/login',
     '/parent/register',
     '/renew',
+    '/schools',
+    '/api/schools/',
+    '/join',
   ]
 
   if (pathname === '/') {
@@ -120,7 +123,7 @@ export function middleware(req: NextRequest) {
     return noCacheResponse()
   }
 
-  if (pathname.startsWith('/school')) {
+  if (pathname === '/school' || pathname.startsWith('/school/')) {
     const isPublicSchoolPage =
       pathname === '/school/login' ||
       pathname.startsWith('/school/login/') ||
@@ -173,6 +176,7 @@ export function middleware(req: NextRequest) {
     '/settings',
     '/profile',
     '/ai-tutor',
+    '/change-password',
   ]
 
   if (studentRoutes.some((route) => pathname.startsWith(route))) {
@@ -199,6 +203,9 @@ export const config = {
   matcher: [
     '/',
     '/subscribe/:path*',
+    '/schools/:path*',
+    '/api/schools/:path*',
+    '/join/:path*',
     '/admin/:path*',
     '/school/:path*',
     '/teacher/:path*',
@@ -210,6 +217,7 @@ export const config = {
     '/progress/:path*',
     '/profile/:path*',
     '/ai-tutor/:path*',
+    '/change-password/:path*',
     '/resources/:path*',
     '/library/:path*',
     '/chat/:path*',

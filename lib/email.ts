@@ -26,6 +26,8 @@ function logEmail(options: EmailOptions): void {
 }
 
 export async function sendEmail(options: EmailOptions): Promise<void> {
+  if (options.to.trim().toLowerCase().endsWith('.invalid')) return
+
   const apiKey = process.env.RESEND_API_KEY
   const from = process.env.EMAIL_FROM ?? 'onboarding@resend.dev'
 
@@ -52,6 +54,21 @@ export async function sendEmail(options: EmailOptions): Promise<void> {
   }
 
   console.log('[Email] Sent successfully. ID:', data?.id)
+}
+
+export async function sendSchoolEmail(options: EmailOptions): Promise<void> {
+  if (options.to.trim().toLowerCase().endsWith('.invalid')) return
+  const apiKey = process.env.RESEND_API_KEY
+  if (!apiKey) throw new Error('RESEND_API_KEY is not configured')
+
+  const resend = new Resend(apiKey)
+  const { error } = await resend.emails.send({
+    from: process.env.EMAIL_FROM ?? 'onboarding@resend.dev',
+    to: options.to,
+    subject: options.subject,
+    html: options.html,
+  })
+  if (error) throw new Error('School email delivery failed')
 }
 
 // ── Specific email templates ──────────────────────────────────────────────────

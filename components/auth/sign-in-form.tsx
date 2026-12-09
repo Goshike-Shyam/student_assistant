@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { AppLogo } from '@/components/ui/app-logo';
 import { PasswordInput } from '@/components/shared/PasswordInput';
@@ -32,8 +32,24 @@ function roleHomePath(role?: string): string {
 export default function SignInForm() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [mode, setMode] = useState<'email' | 'school'>('email');
+  const [schoolCode, setSchoolCode] = useState('');
+  const [admissionNo, setAdmissionNo] = useState('');
+  const [joinedNotice, setJoinedNotice] = useState('');
   const [status, setStatus] = useState<string | null>(null);
   const [session, setSession] = useState<User | null>(null);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get('school');
+    if (code) {
+      setSchoolCode(code.toUpperCase());
+      setMode('school');
+    }
+    if (params.get('joined') === '1') {
+      setJoinedNotice('Your account has been created. Sign in with your school code and admission number.');
+    }
+  }, []);
   
   const handleSignIn = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -43,12 +59,14 @@ export default function SignInForm() {
       const response = await fetch('/api/auth/signin', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify(mode === 'school'
+          ? { mode: 'school', schoolCode, admissionNo, password }
+          : { email, password }),
       });
 
       if (!response.ok) {
         const errorBody = await response.json().catch(() => null);
-        throw new Error(errorBody?.message || 'Sign in failed. Please check your credentials.');
+        throw new Error(errorBody?.message || (mode === 'school' ? errorBody?.error : null) || 'Sign in failed. Please check your credentials.');
       }
 
       const data = await response.json();
@@ -125,7 +143,19 @@ export default function SignInForm() {
         </div>
       ) : (
         <form className="space-y-5" onSubmit={handleSignIn}>
-          <div>
+          {joinedNotice ? <p role="status" aria-live="polite" className="rounded-lg bg-green-50 p-3 text-sm text-green-800 dark:bg-green-950 dark:text-green-200">{joinedNotice}</p> : null}
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-semibold text-[#0b1c30] dark:text-slate-100">Sign in with</legend>
+            <label className="flex min-h-[44px] items-center gap-3 text-sm">
+              <input type="radio" name="signin-mode" value="email" checked={mode === 'email'} onChange={() => { setMode('email'); setStatus(null); }} />
+              Email
+            </label>
+            <label className="flex min-h-[44px] items-center gap-3 text-sm">
+              <input type="radio" name="signin-mode" value="school" checked={mode === 'school'} onChange={() => { setMode('school'); setStatus(null); }} />
+              School code
+            </label>
+          </fieldset>
+          {mode === 'email' ? <div>
             <label htmlFor="signin-email" className="block text-sm font-semibold text-[#0b1c30] dark:text-slate-100 mb-2.5">Email address</label>
             <input
               id="signin-email"
@@ -136,7 +166,18 @@ export default function SignInForm() {
               required
               className="w-full px-4 py-3 border-2 border-[#bccbb9] dark:border-slate-600 bg-white dark:bg-slate-900 rounded-xl text-[#0b1c30] dark:text-slate-100 placeholder-[#4B5563] dark:placeholder-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0058be] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-950 focus-visible:border-[#0058be] transition-colors font-base"
             />
-          </div>
+          </div> : (
+            <>
+              <div>
+                <label htmlFor="signin-school-code" className="block text-sm font-semibold text-[#0b1c30] dark:text-slate-100 mb-2.5">School code</label>
+                <input id="signin-school-code" type="text" value={schoolCode} onChange={(event) => setSchoolCode(event.target.value.toUpperCase())} placeholder="Enter your school code" required autoComplete="off" className="w-full px-4 py-3 border-2 border-[#bccbb9] dark:border-slate-600 bg-white dark:bg-slate-900 rounded-xl text-[#0b1c30] dark:text-slate-100 placeholder-[#4B5563] dark:placeholder-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0058be] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-950 focus-visible:border-[#0058be] transition-colors font-base" />
+              </div>
+              <div>
+                <label htmlFor="signin-admission-no" className="block text-sm font-semibold text-[#0b1c30] dark:text-slate-100 mb-2.5">Admission / roll number</label>
+                <input id="signin-admission-no" type="text" value={admissionNo} onChange={(event) => setAdmissionNo(event.target.value)} placeholder="Enter your admission number" required autoComplete="off" className="w-full px-4 py-3 border-2 border-[#bccbb9] dark:border-slate-600 bg-white dark:bg-slate-900 rounded-xl text-[#0b1c30] dark:text-slate-100 placeholder-[#4B5563] dark:placeholder-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0058be] focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-950 focus-visible:border-[#0058be] transition-colors font-base" />
+              </div>
+            </>
+          )}
 
           <div>
             <label htmlFor="signin-password" className="block text-sm font-semibold text-[#0b1c30] dark:text-slate-100 mb-2.5">Password</label>
@@ -179,6 +220,10 @@ export default function SignInForm() {
               <Link href="/signup" className="font-semibold text-[#0058be] hover:text-[#003da8]">
                 Create one
               </Link>
+            </p>
+            <p className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm">
+              <Link href="/join" className="min-h-[44px] inline-flex items-center font-semibold text-[#0058be] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0058be]">Have a school code? Join your school</Link>
+              <Link href="/school/login" className="min-h-[44px] inline-flex items-center font-semibold text-[#0058be] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0058be]">School administrator? Sign in</Link>
             </p>
           </div>
         </form>

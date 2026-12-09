@@ -20,6 +20,8 @@ export async function GET() {
             city: true,
             status: true,
             logoUrl: true,
+            openStudentJoin: true,
+            openTeacherJoin: true,
             licence: true,
           },
         },

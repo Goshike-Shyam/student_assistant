@@ -18,6 +18,7 @@ import { TeacherTopBar } from '@/components/teacher/TeacherTopBar'
 import { TrialBanner } from '@/components/shared/TrialBanner'
 import { getAccess } from '@/lib/entitlement'
 import { SchoolTeacherAccessScreen } from '@/components/teacher/SchoolTeacherAccessScreen'
+import { getSchoolBadge } from '@/lib/school-badge'
 import { ReactNode } from 'react'
 
 const PUBLIC_TEACHER_PATHS = [
@@ -75,13 +76,13 @@ export default async function TeacherLayout({ children }: TeacherLayoutProps) {
           schoolName: true,
           schoolId: true,
           schoolStatus: true,
-          school: { select: { name: true } },
           trialEndsAt: true,
           subscriptionStatus: true,
         },
       })
     : null
-  const teacherSchool = teacher?.school?.name ?? teacher?.schoolName ?? ''
+  const schoolBadge = teacher?.schoolId ? await getSchoolBadge(teacher.schoolId) : null
+  const teacherSchool = schoolBadge?.name ?? teacher?.schoolName ?? ''
   if (teacher?.schoolStatus === 'PENDING' || teacher?.schoolStatus === 'REJECTED') {
     return (
       <SchoolTeacherAccessScreen
@@ -143,6 +144,7 @@ export default async function TeacherLayout({ children }: TeacherLayoutProps) {
         <TeacherTopBar
           teacherName={teacherName}
           teacherEmail={teacherEmail}
+          schoolBadge={schoolBadge}
         />
         {access.source === 'PERSONAL' ? (
           <TrialBanner

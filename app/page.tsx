@@ -117,9 +117,16 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="hidden items-center gap-2 rounded-full border border-amber-300 bg-white/70 px-4 py-2 text-xs font-medium text-amber-900 backdrop-blur md:flex">
-            <span className="inline-flex h-2 w-2 rounded-full bg-emerald-500" />
-            Now live for Schools, Parents and Teachers
+          <div className="flex items-center gap-3">
+            <nav aria-label="Main navigation">
+              <Link href="/schools" className="inline-flex min-h-[44px] items-center rounded-lg px-3 text-sm font-semibold text-amber-900 hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700">
+                For Schools
+              </Link>
+            </nav>
+            <div className="hidden items-center gap-2 rounded-full border border-amber-300 bg-white/70 px-4 py-2 text-xs font-medium text-amber-900 backdrop-blur md:flex">
+              <span className="inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+              Now live for Schools, Parents and Teachers
+            </div>
           </div>
         </header>
 
@@ -291,6 +298,8 @@ export default function HomePage() {
               <Link href="/teacher/login" className="hover:text-amber-900">Teacher Portal</Link>
               <span className="text-amber-400">•</span>
               <Link href="/admin/login" className="hover:text-amber-900">Admin</Link>
+              <span className="text-amber-400">•</span>
+              <Link href="/schools" className="hover:text-amber-900">For Schools</Link>
             </div>
           </div>
         </footer>

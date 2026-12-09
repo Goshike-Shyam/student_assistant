@@ -72,10 +72,10 @@ export default function RootLayout({
           Skip to main content
         </a>
         <IconEmojiReplacer />
-        <SiteHeader />
         <Toaster richColors position="top-right" />
         <div id="main-content">
           <StudentSchoolAccess>
+            <SiteHeader />
             <StudentShell>{children}</StudentShell>
           </StudentSchoolAccess>
         </div>

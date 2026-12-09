@@ -96,5 +96,6 @@ export const KEY = {
   aiResponse: (hash: string) => `sa:ai:${hash}`,
   studentProfile: (childId: string) => `sa:sess:student:${childId}`,
   teacherProfile: (teacherId: string) => `sa:sess:teacher:${teacherId}`,
+  schoolBadge: (schoolId: string | bigint) => `sa:sess:school-badge:${schoolId.toString()}`,
   podcastSegments: (queryId: string) => `sa:pod:segments:${queryId}`,
 } as const

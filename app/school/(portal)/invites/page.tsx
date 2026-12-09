@@ -14,6 +14,11 @@ interface Invite {
   status: string
 }
 interface Section { id: string; grade: string; label: string }
+interface JoinSettings {
+  schoolCode: string
+  openStudentJoin: boolean
+  openTeacherJoin: boolean
+}
 
 async function requestJson(url: string, init?: RequestInit) {
   const response = await fetch(url, init)
@@ -35,16 +40,23 @@ export default function SchoolInvitesPage() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [joinSettings, setJoinSettings] = useState<JoinSettings | null>(null)
 
   async function load() {
     setLoading(true)
     try {
-      const [inviteData, sectionData] = await Promise.all([
+      const [inviteData, sectionData, schoolData] = await Promise.all([
         requestJson('/api/school/invites'),
         requestJson('/api/school/sections'),
+        requestJson('/api/school/me'),
       ])
       setInvites(inviteData)
       setSections(sectionData)
+      setJoinSettings({
+        schoolCode: schoolData.school.schoolCode,
+        openStudentJoin: schoolData.school.openStudentJoin,
+        openTeacherJoin: schoolData.school.openTeacherJoin,
+      })
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unable to load invites')
     } finally { setLoading(false) }
@@ -97,9 +109,58 @@ export default function SchoolInvitesPage() {
     }
   }
 
+  async function updateJoinSetting(key: 'openStudentJoin' | 'openTeacherJoin', enabled: boolean) {
+    const label = key === 'openStudentJoin' ? 'students' : 'teachers'
+    if (!window.confirm(`${enabled ? 'Allow' : 'Stop allowing'} ${label} to join with the school code?`)) return
+    setSaving(true); setError(''); setNotice('')
+    try {
+      await requestJson('/api/school/profile', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ [key]: enabled }),
+      })
+      setJoinSettings((current) => current ? { ...current, [key]: enabled } : current)
+      setNotice(`${label[0].toUpperCase()}${label.slice(1)} code joining ${enabled ? 'enabled' : 'disabled'}.`)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Unable to update join settings')
+    } finally { setSaving(false) }
+  }
+
+  async function copySchoolCode() {
+    if (!joinSettings) return
+    try {
+      await navigator.clipboard.writeText(joinSettings.schoolCode)
+      setNotice('School code copied.')
+    } catch (cause) {
+      console.error('[SchoolInvitesPage] School code copy failed:', cause)
+      setError('Could not copy the school code. Select and copy it manually.')
+    }
+  }
+
   return (
     <div className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
       <header><h1 className="text-2xl font-bold">Invites</h1><p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Create single-use links or limit how many people can join.</p></header>
+      {joinSettings ? (
+        <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900" aria-labelledby="school-code-join-heading">
+          <div>
+            <h2 id="school-code-join-heading" className="font-semibold">Join with school code</h2>
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Code joining is off by default. Students join immediately; teachers must be approved by a school administrator.</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <label htmlFor="school-code-value" className="text-sm font-medium">School code</label>
+            <input id="school-code-value" readOnly value={joinSettings.schoolCode} onFocus={(event) => event.currentTarget.select()} className="min-h-[44px] w-40 rounded-lg border px-3 font-mono uppercase dark:border-slate-600 dark:bg-slate-950" />
+            <button type="button" onClick={() => void copySchoolCode()} className="min-h-[44px] rounded-lg border px-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">Copy code</button>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <button type="button" role="switch" aria-checked={joinSettings.openStudentJoin} disabled={saving} onClick={() => void updateJoinSetting('openStudentJoin', !joinSettings.openStudentJoin)} className="flex min-h-[48px] items-center justify-between gap-3 rounded-lg border p-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:opacity-60">
+              <span>Allow students to join with the school code</span><span aria-hidden="true">{joinSettings.openStudentJoin ? 'On' : 'Off'}</span>
+            </button>
+            <button type="button" role="switch" aria-checked={joinSettings.openTeacherJoin} disabled={saving} onClick={() => void updateJoinSetting('openTeacherJoin', !joinSettings.openTeacherJoin)} className="flex min-h-[48px] items-center justify-between gap-3 rounded-lg border p-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:opacity-60">
+              <span>Allow teachers to request to join with the school code</span><span aria-hidden="true">{joinSettings.openTeacherJoin ? 'On' : 'Off'}</span>
+            </button>
+          </div>
+        </section>
+      ) : null}
       <form onSubmit={createInvite} className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 sm:grid-cols-2 lg:grid-cols-5">
         <div><label htmlFor="invite-role" className="mb-1 block text-sm font-medium">Role</label><select id="invite-role" value={role} onChange={(event) => { setRole(event.target.value as 'TEACHER' | 'STUDENT'); setSectionId('') }} className="min-h-[44px] w-full rounded-lg border px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-slate-600 dark:bg-slate-950"><option value="STUDENT">Student</option><option value="TEACHER">Teacher</option></select></div>
         <div><label htmlFor="invite-section" className="mb-1 block text-sm font-medium">Section (students)</label><select id="invite-section" value={sectionId} disabled={role !== 'STUDENT'} onChange={(event) => setSectionId(event.target.value)} className="min-h-[44px] w-full rounded-lg border px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:opacity-60 dark:border-slate-600 dark:bg-slate-950"><option value="">No section</option>{sections.map((section) => <option key={section.id} value={section.id}>{section.grade}-{section.label}</option>)}</select></div>

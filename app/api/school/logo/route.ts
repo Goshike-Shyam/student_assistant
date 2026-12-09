@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prismaClient'
 import { logSchoolAudit } from '@/lib/school-audit'
 import { requireSchool } from '@/lib/school-guard'
+import { invalidateSchoolBadgeCache } from '@/lib/cache/session-cache'
 
 const MAX_LOGO_BYTES = 512 * 1024
 
@@ -71,6 +72,7 @@ export async function POST(request: NextRequest) {
       where: { id: guarded.context.schoolId },
       data: { logoUrl },
     })
+    await invalidateSchoolBadgeCache(guarded.context.schoolId)
     logSchoolAudit({
       actorType: 'SCHOOL_ADMIN',
       actorId: guarded.context.adminId.toString(),
@@ -83,4 +85,54 @@ export async function POST(request: NextRequest) {
     console.error('[school/logo POST] Failed to save uploaded logo URL:', error)
     return NextResponse.json({ error: 'Logo uploaded but could not be saved' }, { status: 500 })
   }
+}
+
+export async function DELETE(request: NextRequest) {
+  const guarded = await requireSchool(request)
+  if (!guarded.ok) return guarded.response
+  const school = await prisma.school.findUnique({
+    where: { id: guarded.context.schoolId },
+    select: { logoUrl: true },
+  })
+  if (!school) return NextResponse.json({ error: 'School not found' }, { status: 404 })
+
+  await prisma.school.update({
+    where: { id: guarded.context.schoolId },
+    data: { logoUrl: null },
+  })
+  await invalidateSchoolBadgeCache(guarded.context.schoolId)
+
+  const storageUrl = process.env.SUPABASE_URL?.replace(/\/+$/, '')
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+  const publicPrefix = storageUrl
+    ? `${storageUrl}/storage/v1/object/public/school-logos/`
+    : null
+  if (school.logoUrl && publicPrefix && serviceKey && school.logoUrl.startsWith(publicPrefix)) {
+    const objectPath = school.logoUrl.slice(publicPrefix.length)
+    if (objectPath.startsWith(`${guarded.context.schoolId}/`)) {
+      try {
+        const response = await fetch(
+          `${storageUrl}/storage/v1/object/school-logos/${objectPath.split('/').map(encodeURIComponent).join('/')}`,
+          {
+            method: 'DELETE',
+            headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
+          },
+        )
+        if (!response.ok) {
+          console.error('[school/logo DELETE] Supabase Storage delete failed:', response.status)
+        }
+      } catch (error) {
+        console.error('[school/logo DELETE] Supabase Storage delete failed:', error)
+      }
+    }
+  }
+
+  logSchoolAudit({
+    actorType: 'SCHOOL_ADMIN',
+    actorId: guarded.context.adminId.toString(),
+    schoolId: guarded.context.schoolId,
+    action: 'LOGO_REMOVED',
+    target: 'school',
+  })
+  return NextResponse.json({ ok: true })
 }

@@ -156,8 +156,9 @@ export async function applyStudentToSection(
   schoolId: bigint,
   userId: string,
   sectionId: bigint | null,
+  transaction?: Prisma.TransactionClient,
 ): Promise<void> {
-  await prisma.$transaction(async (tx) => {
+  const apply = async (tx: Prisma.TransactionClient) => {
     const student = await tx.user.findFirst({
       where: { id: userId, schoolId, role: 'STUDENT' },
       select: { id: true, sectionId: true },
@@ -214,7 +215,14 @@ export async function applyStudentToSection(
     }
     await syncStudentEnrollmentsInTransaction(tx, schoolId, section.id, userId)
     await invalidateStudentCache(userId)
-  })
+  }
+
+  if (transaction) {
+    await apply(transaction)
+    return
+  }
+
+  await prisma.$transaction(apply)
 }
 
 async function syncStudentEnrollmentsInTransaction(

@@ -6,10 +6,13 @@ import { LogOut, UserCircle } from 'lucide-react'
 import { NotificationPanel } from '@/components/shared/NotificationPanel'
 import { ThemeToggle } from '@/components/shared/ThemeToggle'
 import { AppLogo } from '@/components/ui/app-logo'
+import { SchoolBadge } from '@/components/school/SchoolBadge'
+import type { CachedSchoolBadge } from '@/lib/cache/session-cache'
 
 interface TeacherTopBarProps {
   teacherName: string
   teacherEmail: string
+  schoolBadge?: CachedSchoolBadge | null
 }
 
 function getInitials(teacherName: string): string {
@@ -24,7 +27,7 @@ function getInitials(teacherName: string): string {
   return initials || 'T'
 }
 
-export function TeacherTopBar({ teacherName, teacherEmail }: TeacherTopBarProps) {
+export function TeacherTopBar({ teacherName, teacherEmail, schoolBadge }: TeacherTopBarProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
   const initials = getInitials(teacherName)
@@ -114,6 +117,12 @@ export function TeacherTopBar({ teacherName, teacherEmail }: TeacherTopBarProps)
       </Link>
 
       <div className="flex items-center gap-2">
+        {schoolBadge ? (
+          <>
+            <span aria-hidden="true" className="mx-2 h-8 border-l border-slate-300 dark:border-slate-700" />
+            <SchoolBadge name={schoolBadge.name} logoUrl={schoolBadge.logoUrl} size={36} />
+          </>
+        ) : null}
         <NotificationPanel
           fetchUrl="/api/teacher/notifications"
           markReadUrl="/api/teacher/notifications/read"

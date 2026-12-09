@@ -1,17 +1,11 @@
-import { randomInt } from 'node:crypto'
-import bcrypt from 'bcryptjs'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prismaClient'
 import { logSchoolAudit } from '@/lib/school-audit'
 import { requireSchool } from '@/lib/school-guard'
 import { schoolApiError } from '@/lib/school-api'
+import { generateSchoolTemporaryPassword, hashSchoolPassword } from '@/lib/school-password'
 
 interface RouteContext { params: Promise<{ id: string }> }
-const PASSWORD_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789'
-
-function temporaryPassword(): string {
-  return Array.from({ length: 8 }, () => PASSWORD_CHARS[randomInt(PASSWORD_CHARS.length)]).join('')
-}
 
 export async function POST(request: NextRequest, { params }: RouteContext) {
   const guarded = await requireSchool(request)
@@ -24,8 +18,8 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       select: { id: true },
     })
     if (!student) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-    const password = temporaryPassword()
-    const passwordHash = await bcrypt.hash(password, 12)
+    const password = generateSchoolTemporaryPassword()
+    const passwordHash = await hashSchoolPassword(password)
     const updated = await prisma.user.updateMany({
       where: { id: student.id, schoolId: guarded.context.schoolId, role: 'STUDENT' },
       data: { password: passwordHash, mustChangePassword: true },

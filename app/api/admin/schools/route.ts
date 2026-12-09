@@ -5,7 +5,7 @@ import { DEFAULT_TRIAL_DAYS, DEFAULT_TRIAL_SEAT_CAP, SETUP_LINK_DAYS } from '@/l
 import { generateSchoolCode } from '@/lib/school-code'
 import { logSchoolAudit } from '@/lib/school-audit'
 import { getEffectiveSchoolStatus } from '@/lib/school-status'
-import { requirePlatformAdmin } from '@/lib/admin-school-api'
+import { parsePositiveId, requirePlatformAdmin } from '@/lib/admin-school-api'
 
 const VALID_BOARDS = new Set(['CBSE', 'ICSE', 'STATE_BOARD', 'COMMON_CORE', 'OTHER'])
 
@@ -121,6 +121,11 @@ export async function POST(request: NextRequest) {
     ? enteredTrialEnd ?? new Date(startsAt.getTime() + DEFAULT_TRIAL_DAYS * 86400000)
     : null
   const invoiceRef = typeof body.invoiceRef === 'string' ? body.invoiceRef.trim() || null : null
+  const leadId = body.leadId === undefined
+    ? null
+    : typeof body.leadId === 'string'
+      ? parsePositiveId(body.leadId)
+      : null
 
   if (
     !name ||
@@ -138,7 +143,8 @@ export async function POST(request: NextRequest) {
     !Number.isFinite(startsAt.getTime()) ||
     (endsAt !== null && !Number.isFinite(endsAt.getTime())) ||
     (enteredTrialEnd !== null && !Number.isFinite(enteredTrialEnd.getTime())) ||
-    (invoiceRef !== null && invoiceRef.length > 100)
+    (invoiceRef !== null && invoiceRef.length > 100) ||
+    (body.leadId !== undefined && !leadId)
   ) {
     return NextResponse.json({ error: 'Please check the school, licence, and admin fields.' }, { status: 400 })
   }
@@ -157,6 +163,10 @@ export async function POST(request: NextRequest) {
     }
     try {
       const school = await prisma.$transaction(async (transaction) => {
+        if (leadId) {
+          const lead = await transaction.schoolLead.findUnique({ where: { id: leadId }, select: { id: true } })
+          if (!lead) throw new Error('SCHOOL_LEAD_NOT_FOUND')
+        }
         const createdSchool = await transaction.school.create({
           data: {
             name,
@@ -187,6 +197,12 @@ export async function POST(request: NextRequest) {
             inviteExpiresAt,
           },
         })
+        if (leadId) {
+          await transaction.schoolLead.update({
+            where: { id: leadId },
+            data: { status: 'WON', schoolId: createdSchool.id },
+          })
+        }
         return createdSchool
       })
 
@@ -196,7 +212,7 @@ export async function POST(request: NextRequest) {
         action: 'SCHOOL_CREATED',
         schoolId: school.id,
         target: school.name,
-        meta: { schoolCode, plan, adminEmail },
+        meta: { schoolCode, plan, adminEmail, leadId: leadId?.toString() ?? null },
       })
       return NextResponse.json({
         school: { id: school.id.toString(), name: school.name, schoolCode },
@@ -204,6 +220,9 @@ export async function POST(request: NextRequest) {
         setupLinkExpiresAt: inviteExpiresAt.toISOString(),
       }, { status: 201 })
     } catch (error) {
+      if (error instanceof Error && error.message === 'SCHOOL_LEAD_NOT_FOUND') {
+        return NextResponse.json({ error: 'School lead not found' }, { status: 404 })
+      }
       if (isUniqueCodeConflict(error) && attempt < 4) continue
       if (isUniqueCodeConflict(error)) {
         return NextResponse.json({ error: 'Could not reserve a unique school code. Please retry.' }, { status: 409 })

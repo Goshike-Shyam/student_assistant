@@ -10,6 +10,9 @@ const LINKS = [
   { href: '/school/teachers', label: 'Teachers' },
   { href: '/school/students', label: 'Students' },
   { href: '/school/invites', label: 'Invites' },
+  { href: '/school/reports', label: 'Reports' },
+  { href: '/school/safety', label: 'Safety' },
+  { href: '/school/branding', label: 'Branding' },
 ]
 
 function navClass(active: boolean) {

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { InlineSpinner } from '@/components/shared/loaders'
 import { type Board } from '@/lib/academic-year'
@@ -26,6 +26,24 @@ export default function NewSchoolPage() {
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [leadId, setLeadId] = useState('')
+
+  useEffect(() => {
+    const requestedLeadId = new URLSearchParams(window.location.search).get('leadId')
+    if (!requestedLeadId) return
+    setLeadId(requestedLeadId)
+    fetch(`/api/admin/school-leads?id=${encodeURIComponent(requestedLeadId)}`, { cache: 'no-store' })
+      .then(async (response) => {
+        const result = await response.json()
+        if (!response.ok) throw new Error(result.error ?? 'Could not load school lead')
+        const lead = result.leads?.[0]
+        if (!lead) throw new Error('School lead not found')
+        setName(lead.schoolName ?? '')
+        setAdminName(lead.contactName ?? '')
+        setAdminEmail(lead.email ?? '')
+      })
+      .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'Could not load school lead'))
+  }, [])
 
   function toggleBoard(board: Board) {
     setBoards((current) => current.includes(board) ? current.filter((value) => value !== board) : [...current, board])
@@ -42,6 +60,7 @@ export default function NewSchoolPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name, boards, city, adminName, adminEmail, plan, maxStudents: Number(maxStudents),
+          ...(leadId ? { leadId } : {}),
           startsAt, trialEndsAt: plan === 'TRIAL' ? trialEndsAt : null,
           endsAt: plan === 'LICENCE' && endsAt ? endsAt : null, invoiceRef,
         }),

@@ -17,6 +17,10 @@ export async function GET(
 
     const cls = await prisma.teacherClass.findFirst({ where: { id: classId, teacherId } })
     if (!cls) return NextResponse.json({ error: 'Class not found' }, { status: 404 })
+    const teacher = await prisma.teacher.findUnique({
+      where: { id: teacherId },
+      select: { schoolId: true, schoolStatus: true },
+    })
 
     const enrollments = await prisma.classEnrollment.findMany({
       where: { classId },
@@ -29,6 +33,7 @@ export async function GET(
             parentEmail: true,
             grade: true,
             curriculum: true,
+            schoolId: true,
           },
         },
       },
@@ -83,6 +88,11 @@ export async function GET(
         parentEmail: e.child.parentEmail,
         grade: e.child.grade,
         curriculum: e.child.curriculum,
+        isSchoolStudent: Boolean(
+          teacher?.schoolStatus === 'APPROVED' &&
+          teacher.schoolId !== null &&
+          e.child.schoolId === teacher.schoolId,
+        ),
         enrolledAt: e.enrolledAt,
         submissions: assignments.map((a) => {
           const sub = subMap.get(a.id.toString())?.get(e.child.id)

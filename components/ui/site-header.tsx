@@ -17,12 +17,15 @@ import { NotificationPanel } from '@/components/shared/NotificationPanel';
 import { UserCircle } from 'lucide-react'
 import { ThemeToggle } from '@/components/shared/ThemeToggle';
 import { AppLogo } from '@/components/ui/app-logo';
+import { SchoolBadge } from '@/components/school/SchoolBadge';
+import { useSchoolBadge } from '@/components/school/SchoolBadgeContext';
 
 const navItems: Array<{ label: string; href: Route }> = [];
 // Nav links have moved to the sidebar — top bar shows logo + user menu only
 
 export function SiteHeader() {
   const pathname = usePathname();
+  const schoolBadge = useSchoolBadge();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const [userName, setUserName] = useState<string | null>(null);
@@ -118,10 +121,13 @@ export function SiteHeader() {
   // Landing and subscribe pages are standalone public pages.
   if (
     pathname === '/' ||
+    pathname.startsWith('/schools') ||
     pathname.startsWith('/subscribe') ||
+    pathname.startsWith('/join') ||
     pathname.startsWith('/admin') ||
     pathname.startsWith('/teacher') ||
-    pathname.startsWith('/parent')
+    pathname.startsWith('/parent') ||
+    pathname.startsWith('/school')
   ) return null;
 
   return (
@@ -143,6 +149,12 @@ export function SiteHeader() {
           />
           Student Assistant
         </Link>
+        {schoolBadge ? (
+          <>
+            <span aria-hidden="true" className="mx-3 h-8 border-l border-slate-300 dark:border-slate-700" />
+            <SchoolBadge name={schoolBadge.name} logoUrl={schoolBadge.logoUrl} size={36} />
+          </>
+        ) : null}
       </div>
 
       <div className="flex items-center gap-3">

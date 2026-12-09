@@ -9,6 +9,7 @@ import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/ca
 
 export default function ProfilePage() {
   const [session, setSession] = useState<any>(null);
+  const [identity, setIdentity] = useState<{ email: string; schoolCode: string | null; admissionNo: string | null } | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [responseLanguage, setResponseLanguage] = useState('en');
 
@@ -41,6 +42,22 @@ export default function ProfilePage() {
     loadPreferences().catch(() => {});
   }, []);
 
+  useEffect(() => {
+    fetch('/api/student/profile', { cache: 'no-store' })
+      .then(async (response) => {
+        if (!response.ok) return;
+        const data = await response.json() as { email?: string; schoolCode?: string | null; admissionNo?: string | null };
+        if (typeof data.email === 'string') {
+          setIdentity({
+            email: data.email,
+            schoolCode: data.schoolCode ?? null,
+            admissionNo: data.admissionNo ?? null,
+          });
+        }
+      })
+      .catch((error: unknown) => console.error('[ProfilePage] Failed to load student identity:', error));
+  }, []);
+
   const handleSignOut = async () => {
     const { error } = await supabase.auth.signOut();
     if (error) {
@@ -67,7 +84,7 @@ export default function ProfilePage() {
           </div>
         </section>
 
-        {session ? (
+        {session || identity ? (
           <div className="grid gap-6 xl:grid-cols-[1.1fr_0.9fr]">
             <Card className="space-y-6 p-8">
               <div className="flex items-center gap-5">
@@ -75,7 +92,11 @@ export default function ProfilePage() {
                   <User className="h-7 w-7" />
                 </div>
                 <div>
-                  <p className="text-xl font-semibold text-slate-950">{session.user.email}</p>
+                  {identity?.email.toLowerCase().endsWith('.students.invalid') ? (
+                    <p className="text-sm font-semibold text-slate-950">Signed in with school code {identity.schoolCode ?? 'unavailable'} and admission number {identity.admissionNo ?? 'unavailable'}.</p>
+                  ) : (
+                    <p className="text-xl font-semibold text-slate-950">{identity?.email ?? session.user.email}</p>
+                  )}
                   <p className="mt-1 text-sm text-slate-500">Student • Grade 9</p>
                 </div>
               </div>

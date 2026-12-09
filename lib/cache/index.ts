@@ -9,6 +9,9 @@ export {
   getCachedTeacherProfile,
   setCachedTeacherProfile,
   invalidateTeacherCache,
+  getCachedSchoolBadge,
+  setCachedSchoolBadge,
+  invalidateSchoolBadgeCache,
 } from './session-cache'
 
 export { getCachedPodcastSegments, setCachedPodcastSegments } from './podcast-cache'
