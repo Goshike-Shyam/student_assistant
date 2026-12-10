@@ -9,6 +9,7 @@
 import crypto from 'crypto'
 import { cookies } from 'next/headers'
 import { getDailySessionExpiresAt, getDailySessionMaxAge } from '@/lib/session-config'
+import { isSessionRevoked } from '@/lib/session-revocation'
 
 const COOKIE_NAME = 'sa-teacher-session'
 export interface TeacherSessionPayload {
@@ -16,6 +17,7 @@ export interface TeacherSessionPayload {
   name: string
   email: string
   exp: number
+  iat?: number
   trialEndsAt?: string | null
   subscriptionStatus?: string
 }
@@ -69,7 +71,9 @@ export async function getTeacherSession(): Promise<TeacherSessionPayload | null>
   const jar = await cookies()
   const token = jar.get(COOKIE_NAME)?.value
   if (!token) return null
-  return verifyToken(token)
+  const payload = verifyToken(token)
+  if (!payload || await isSessionRevoked('teacher', payload.teacherId, payload.iat)) return null
+  return payload
 }
 
 /** Create a signed session cookie for the given teacher. */
@@ -86,6 +90,7 @@ export async function createTeacherSession(teacher: {
     name: teacher.name,
     email: teacher.email,
     exp,
+    iat: Math.floor(Date.now() / 1000),
     trialEndsAt: teacher.trialEndsAt ? new Date(teacher.trialEndsAt).toISOString() : null,
     subscriptionStatus: teacher.subscriptionStatus ?? 'TRIAL',
   })

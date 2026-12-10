@@ -1,16 +1,19 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { CheckCircle } from 'lucide-react'
 import { AppLogo } from '@/components/ui/app-logo'
 import { PasswordInput } from '@/components/shared/PasswordInput'
 import { InlineSpinner } from '@/components/shared/loaders'
+import { SchoolBadge } from '@/components/school/SchoolBadge'
 
 export default function TeacherLoginPage() {
   const searchParams = useSearchParams()
   const verified = searchParams.get('verified') === 'true'
+  const schoolCode = searchParams.get('school')?.toUpperCase() ?? ''
+  const reason = searchParams.get('reason')
 
   /**
    * TEACHER LOGIN REDIRECT CONTRACT
@@ -31,6 +34,19 @@ export default function TeacherLoginPage() {
   const [resendEmail, setResendEmail] = useState('')
   const [resendLoading, setResendLoading] = useState(false)
   const [resendMessage, setResendMessage] = useState('')
+  const [schoolBrand, setSchoolBrand] = useState<{ name: string; logoUrl: string | null } | null>(null)
+
+  useEffect(() => {
+    if (!/^SCH[A-Z2-9]{6}$/.test(schoolCode)) return
+    fetch(`/api/schools/brand?code=${encodeURIComponent(schoolCode)}`)
+      .then((response) => response.json())
+      .then((result: { found?: boolean; name?: string; logoUrl?: string | null }) => {
+        if (result.found && typeof result.name === 'string') {
+          setSchoolBrand({ name: result.name, logoUrl: result.logoUrl ?? null })
+        }
+      })
+      .catch(() => setSchoolBrand(null))
+  }, [schoolCode])
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -88,6 +104,12 @@ export default function TeacherLoginPage() {
         <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-lg p-8 border border-green-100 dark:border-slate-700">
           {/* Header */}
           <div className="mb-8 text-center">
+            {schoolBrand ? (
+              <div className="mb-4 flex items-center justify-center gap-3">
+                <SchoolBadge name={schoolBrand.name} logoUrl={schoolBrand.logoUrl} size={44} />
+                <p className="text-sm font-semibold text-gray-800 dark:text-slate-200">{schoolBrand.name}</p>
+              </div>
+            ) : null}
             <AppLogo
               size={56}
               className="mx-auto mb-4 rounded-2xl border border-slate-100 p-1"
@@ -104,6 +126,13 @@ export default function TeacherLoginPage() {
               Email verified! You can now log in.
             </div>
           )}
+          {reason === 'signed_out' || reason === 'password_changed' ? (
+            <p role="status" className="mb-4 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">
+              {reason === 'signed_out'
+                ? 'You were signed out on all devices. Please sign in again.'
+                : 'Your password was updated. Please sign in again.'}
+            </p>
+          ) : null}
 
           {error && !showResend && (
             <div

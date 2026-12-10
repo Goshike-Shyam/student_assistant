@@ -3,7 +3,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { hashPassword } from '@/lib/admin-auth'
 import { invalidateStudentCache } from '@/lib/cache/session-cache'
 import { prisma } from '@/lib/prismaClient'
-import { getStudentSession } from '@/lib/student-session'
+import { clearStudentSession, getStudentSession } from '@/lib/student-session'
+import { revokeSessions } from '@/lib/session-revocation'
 
 export async function POST(request: NextRequest) {
   const session = await getStudentSession()
@@ -40,5 +41,10 @@ export async function POST(request: NextRequest) {
     data: { password, mustChangePassword: false },
   })
   await invalidateStudentCache(user.id)
-  return NextResponse.json({ ok: true })
+  await revokeSessions('user', user.id, {
+    actor: { type: 'SELF', id: user.id },
+    reason: 'PASSWORD_CHANGED',
+  })
+  await clearStudentSession()
+  return NextResponse.json({ ok: true, signedOut: true })
 }

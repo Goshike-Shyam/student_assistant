@@ -187,6 +187,9 @@ export default function AdminUsersPage() {
   const [inviteLoading, setInviteLoading] = useState(false);
   const [inviteMessage, setInviteMessage] = useState('');
   const [inviteError, setInviteError] = useState('');
+  const [revokeBusy, setRevokeBusy] = useState<string | null>(null);
+  const [revokeMessage, setRevokeMessage] = useState('');
+  const [revokeError, setRevokeError] = useState('');
 
   const toInitials = (name: string) =>
     name
@@ -279,6 +282,54 @@ export default function AdminUsersPage() {
       setAdminsLoading(false);
     }
   };
+
+  const revokeAccountSessions = async (type: 'user' | 'admin', id: string, name: string) => {
+    const reason = window.prompt(`Why are you signing out ${name} everywhere?`)
+    if (reason === null) return
+    if (!reason.trim() || reason.trim().length > 200) {
+      setRevokeError('Enter a reason of 1 to 200 characters.')
+      return
+    }
+    if (!window.confirm(`Sign out ${name} on all devices?`)) return
+
+    setRevokeBusy(`${type}:${id}`)
+    setRevokeError('')
+    setRevokeMessage('')
+    try {
+      const response = await fetch(`/api/admin/accounts/${type}/${encodeURIComponent(id)}/revoke-sessions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason: reason.trim() }),
+      })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error ?? 'Could not revoke sessions.')
+      setRevokeMessage(`${name} has been signed out on all devices.`)
+    } catch (cause) {
+      setRevokeError(cause instanceof Error ? cause.message : 'Could not revoke sessions.')
+    } finally {
+      setRevokeBusy(null)
+    }
+  }
+
+  const deactivateAdmin = async (admin: AdminUser) => {
+    if (!window.confirm(`Deactivate ${admin.name}? They will be signed out on every device.`)) return
+    setRevokeBusy(`deactivate:${admin.id}`)
+    setRevokeError('')
+    setRevokeMessage('')
+    try {
+      const response = await fetch(`/api/admin/accounts/admin/${encodeURIComponent(admin.id)}/deactivate`, {
+        method: 'POST',
+      })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error ?? 'Could not deactivate account.')
+      setRevokeMessage(`${admin.name} was deactivated and signed out everywhere.`)
+      await fetchAdmins()
+    } catch (cause) {
+      setRevokeError(cause instanceof Error ? cause.message : 'Could not deactivate account.')
+    } finally {
+      setRevokeBusy(null)
+    }
+  }
 
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setSearchQuery(e.target.value);
@@ -381,6 +432,8 @@ export default function AdminUsersPage() {
               <h1 className="qs font-bold text-[32px] text-[#0b1c30] dark:text-slate-100 leading-none mb-2">User Management</h1>
               <p className="text-[#3d4a3d] dark:text-slate-300 text-sm">Review and manage identities across the platform.</p>
             </div>
+            {revokeMessage ? <p role="status" aria-live="polite" className="mb-4 rounded-lg bg-green-50 p-3 text-sm text-green-800">{revokeMessage}</p> : null}
+            {revokeError ? <p role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-800">{revokeError}</p> : null}
             <Link
               href="/admin/link-parent"
               className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
@@ -543,6 +596,16 @@ export default function AdminUsersPage() {
                                       <span className="mat">info</span>
                                     </button>
                                   </Link>
+                                  <button
+                                    type="button"
+                                    disabled={revokeBusy !== null}
+                                    onClick={() => void revokeAccountSessions('user', user.id, user.name)}
+                                    aria-label={`Sign out ${user.name} everywhere`}
+                                    title="Sign out everywhere"
+                                    className="min-h-[36px] rounded-lg border border-red-200 px-2 text-red-700 hover:bg-red-50 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+                                  >
+                                    {revokeBusy === `user:${user.id}` ? '...' : 'Sign out everywhere'}
+                                  </button>
                                 </div>
                               </td>
                             </tr>
@@ -686,12 +749,26 @@ export default function AdminUsersPage() {
                                 {admin.lastLogin ? new Date(admin.lastLogin).toLocaleDateString() : 'Never'}
                               </td>
                               <td className="p-4 flex items-center justify-center gap-2">
-                                {admin.role !== 'SUPER_ADMIN' && adminRole === 'SUPER_ADMIN' && (
+                                <button
+                                  type="button"
+                                  disabled={revokeBusy !== null}
+                                  onClick={() => void revokeAccountSessions('admin', admin.id, admin.name)}
+                                  aria-label={`Sign out ${admin.name} everywhere`}
+                                  title="Sign out everywhere"
+                                  className="min-h-[36px] rounded-lg border border-red-200 px-2 text-red-700 hover:bg-red-50 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+                                >
+                                  {revokeBusy === `admin:${admin.id}` ? '...' : 'Sign out everywhere'}
+                                </button>
+                                {admin.role !== 'SUPER_ADMIN' && adminRole === 'SUPER_ADMIN' && admin.isActive && (
                                   <button
+                                    type="button"
+                                    disabled={revokeBusy !== null}
+                                    onClick={() => void deactivateAdmin(admin)}
                                     className="w-8 h-8 rounded-lg bg-white dark:bg-slate-800 hover:bg-red-50 dark:hover:bg-red-950/40 flex items-center justify-center text-red-600 dark:text-red-300 transition-colors"
                                     title="Deactivate"
+                                    aria-label={`Deactivate ${admin.name}`}
                                   >
-                                    <span className="mat">block</span>
+                                    <span className="mat">{revokeBusy === `deactivate:${admin.id}` ? 'progress_activity' : 'block'}</span>
                                   </button>
                                 )}
                               </td>

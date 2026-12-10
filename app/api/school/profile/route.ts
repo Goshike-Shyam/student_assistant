@@ -3,13 +3,14 @@ import { prisma } from '@/lib/prismaClient'
 import { logSchoolAudit } from '@/lib/school-audit'
 import { requireSchool, schoolBoards } from '@/lib/school-guard'
 import { schoolApiError } from '@/lib/school-api'
+import { invalidatePublicSchoolBrand } from '@/lib/school-brand-cache'
 
 export async function GET(request: NextRequest) {
   const guarded = await requireSchool(request)
   if (!guarded.ok) return guarded.response
   const school = await prisma.school.findUnique({
     where: { id: guarded.context.schoolId },
-    select: { id: true, name: true, city: true, boards: true, logoUrl: true, openStudentJoin: true, openTeacherJoin: true },
+    select: { id: true, name: true, city: true, boards: true, logoUrl: true, openStudentJoin: true, openTeacherJoin: true, loginBrandingEnabled: true },
   })
   if (!school) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   return NextResponse.json({ ...school, id: school.id.toString(), boards: schoolBoards(school.boards) })
@@ -33,6 +34,7 @@ export async function PATCH(request: NextRequest) {
     boards?: string
     openStudentJoin?: boolean
     openTeacherJoin?: boolean
+    loginBrandingEnabled?: boolean
   } = {}
   if ('name' in body) {
     if (typeof body.name !== 'string' || !body.name.trim() || body.name.trim().length > 150) {
@@ -66,6 +68,12 @@ export async function PATCH(request: NextRequest) {
     }
     data.openTeacherJoin = body.openTeacherJoin
   }
+  if ('loginBrandingEnabled' in body) {
+    if (typeof body.loginBrandingEnabled !== 'boolean') {
+      return NextResponse.json({ error: 'Login branding must be true or false' }, { status: 400 })
+    }
+    data.loginBrandingEnabled = body.loginBrandingEnabled
+  }
   if (Object.keys(data).length === 0) {
     return NextResponse.json({ error: 'No valid profile fields provided' }, { status: 400 })
   }
@@ -74,7 +82,7 @@ export async function PATCH(request: NextRequest) {
     const school = await prisma.school.update({
       where: { id: guarded.context.schoolId },
       data,
-      select: { id: true, name: true, city: true, boards: true, logoUrl: true, openStudentJoin: true, openTeacherJoin: true },
+      select: { id: true, name: true, city: true, boards: true, logoUrl: true, openStudentJoin: true, openTeacherJoin: true, loginBrandingEnabled: true },
     })
     if (data.name !== undefined || data.city !== undefined || data.boards !== undefined) {
       logSchoolAudit({
@@ -96,6 +104,23 @@ export async function PATCH(request: NextRequest) {
           ...(data.openStudentJoin !== undefined ? { openStudentJoin: data.openStudentJoin } : {}),
           ...(data.openTeacherJoin !== undefined ? { openTeacherJoin: data.openTeacherJoin } : {}),
         },
+      })
+    }
+    if ('loginBrandingEnabled' in data || data.name !== undefined) {
+      const schoolCode = await prisma.school.findUnique({
+        where: { id: guarded.context.schoolId },
+        select: { schoolCode: true },
+      })
+      if (schoolCode) await invalidatePublicSchoolBrand(schoolCode.schoolCode)
+    }
+    if ('loginBrandingEnabled' in data) {
+      logSchoolAudit({
+        actorType: 'SCHOOL_ADMIN',
+        actorId: guarded.context.adminId.toString(),
+        schoolId: guarded.context.schoolId,
+        action: 'LOGIN_BRANDING_UPDATED',
+        target: 'school',
+        meta: { loginBrandingEnabled: data.loginBrandingEnabled },
       })
     }
     return NextResponse.json({ ...school, id: school.id.toString(), boards: schoolBoards(school.boards) })

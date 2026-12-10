@@ -1,21 +1,59 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { InlineSpinner } from '@/components/shared/loaders'
 import { SchoolBadge } from '@/components/school/SchoolBadge'
 
 export function SchoolBrandingClient({
   schoolName,
   initialLogoUrl,
+  schoolCode,
+  initialLoginBrandingEnabled,
 }: {
   schoolName: string
   initialLogoUrl: string | null
+  schoolCode: string
+  initialLoginBrandingEnabled: boolean
 }) {
   const [logoUrl, setLogoUrl] = useState(initialLogoUrl)
+  const [loginBrandingEnabled, setLoginBrandingEnabled] = useState(initialLoginBrandingEnabled)
+  const [appUrl, setAppUrl] = useState('')
   const [file, setFile] = useState<File | null>(null)
   const [loading, setLoading] = useState(false)
   const [status, setStatus] = useState('')
   const [error, setError] = useState('')
+
+  useEffect(() => setAppUrl(window.location.origin), [])
+
+  async function toggleLoginBranding(enabled: boolean) {
+    setLoading(true)
+    setError('')
+    setStatus('')
+    try {
+      const response = await fetch('/api/school/profile', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ loginBrandingEnabled: enabled }),
+      })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error ?? 'Could not update login branding.')
+      setLoginBrandingEnabled(enabled)
+      setStatus(enabled ? 'School branding is enabled on student sign-in.' : 'School branding is disabled on student sign-in.')
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not update login branding.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function copySignInLink() {
+    try {
+      await navigator.clipboard.writeText(`${appUrl}/login?school=${schoolCode}`)
+      setStatus('Student sign-in link copied.')
+    } catch {
+      setError('Could not copy the sign-in link. Select and copy the link manually.')
+    }
+  }
 
   async function upload(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -81,6 +119,38 @@ export function SchoolBrandingClient({
           </div>
         </div>
         <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">The preview keeps the logo contained in a fixed square and does not crop or filter it.</p>
+      </section>
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900" aria-labelledby="student-login-branding">
+        <h2 id="student-login-branding" className="text-lg font-semibold">Student sign-in branding</h2>
+        <label className="mt-4 flex min-h-11 items-center gap-3 text-sm font-medium">
+          <input
+            type="checkbox"
+            checked={loginBrandingEnabled}
+            disabled={loading}
+            onChange={(event) => void toggleLoginBranding(event.target.checked)}
+            className="h-4 w-4 rounded border-slate-300 text-blue-700 focus:ring-blue-600"
+          />
+          Show my school&apos;s name and logo on the student sign-in page
+        </label>
+        <label htmlFor="student-signin-link" className="mt-4 block text-sm font-medium">Student sign-in link</label>
+        <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+          <input
+            id="student-signin-link"
+            readOnly
+            value={appUrl ? `${appUrl}/login?school=${schoolCode}` : ''}
+            className="min-h-[44px] min-w-0 flex-1 rounded-lg border border-slate-300 bg-slate-50 px-3 text-sm dark:border-slate-700 dark:bg-slate-800"
+          />
+          <button type="button" onClick={() => void copySignInLink()} disabled={!appUrl} className="min-h-[44px] rounded-lg bg-blue-700 px-4 font-semibold text-white hover:bg-blue-800 disabled:opacity-50">Copy link</button>
+        </div>
+        <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800" aria-label="Student login live preview">
+          <div className="flex items-center gap-3">
+            <SchoolBadge name={schoolName} logoUrl={logoUrl} size={44} />
+            <div>
+              <p className="text-sm font-semibold">Sign in to {schoolName}</p>
+              <p className="text-xs text-slate-600 dark:text-slate-300">School code {schoolCode}</p>
+            </div>
+          </div>
+        </div>
       </section>
       <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
         <h2 className="text-lg font-semibold">Upload or replace</h2>

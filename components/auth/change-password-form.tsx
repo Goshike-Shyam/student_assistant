@@ -1,12 +1,10 @@
 'use client'
 
 import { useState, type FormEvent } from 'react'
-import { useRouter } from 'next/navigation'
 import { InlineSpinner } from '@/components/shared/loaders'
 import { PasswordInput } from '@/components/shared/PasswordInput'
 
 export function ChangePasswordForm() {
-  const router = useRouter()
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -28,9 +26,9 @@ export function ChangePasswordForm() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ currentPassword, newPassword }),
       })
-      const data = await response.json() as { error?: string }
+      const data = await response.json() as { error?: string; signedOut?: boolean }
       if (!response.ok) throw new Error(data.error ?? 'Unable to change password.')
-      router.replace('/dashboard')
+      if (data.signedOut) window.location.replace('/login?reason=password_changed')
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unable to change password.')
     } finally {

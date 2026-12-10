@@ -4,7 +4,8 @@ import { verifyProfileToken } from '@/lib/profile/verify-token'
 import { validateSubjectIds } from '@/lib/subjects/config'
 import { hashPassword } from '@/lib/admin-auth'
 import { invalidateStudentCache } from '@/lib/cache/session-cache'
-import { getStudentSession } from '@/lib/student-session'
+import { clearStudentSession, getStudentSession } from '@/lib/student-session'
+import { revokeSessions } from '@/lib/session-revocation'
 
 async function resolveUserFromCookie() {
   const session = await getStudentSession()
@@ -77,5 +78,13 @@ export async function PUT(req: NextRequest) {
 
   invalidateStudentCache(userId).catch(console.error)
 
+  if (newPassword) {
+    await revokeSessions('user', userId, {
+      actor: { type: 'SELF', id: userId },
+      reason: 'PASSWORD_CHANGED',
+    })
+    await clearStudentSession()
+    return NextResponse.json({ ok: true, signedOut: true })
+  }
   return NextResponse.json({ ok: true })
 }

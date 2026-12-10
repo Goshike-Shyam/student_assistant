@@ -46,6 +46,10 @@ export default function StudentProfileEditPage() {
       const res = await fetch('/api/student/profile', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...form, newPassword: newPassword || undefined, verifyToken }) })
       const d = await res.json()
       if (!res.ok) { setErrors({ general: d.error ?? 'Save failed' }); return }
+      if (d.signedOut) {
+        window.location.replace('/login?reason=password_changed')
+        return
+      }
       setProfile({ ...form })
       setNewPassword('')
       setConfirmPassword('')

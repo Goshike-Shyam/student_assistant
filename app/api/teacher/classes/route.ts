@@ -5,7 +5,7 @@ import { hashToken } from '@/lib/admin-auth'
 import { getAcademicYear, type Board } from '@/lib/academic-year'
 
 /** GET /api/teacher/classes — list all classes for logged-in teacher */
-export async function GET() {
+export async function GET(request: NextRequest) {
   const session = await getTeacherSession()
   if (!session) return NextResponse.json({ error: 'Unauthorised' }, { status: 401 })
 
@@ -13,8 +13,12 @@ export async function GET() {
     where: { id: BigInt(session.teacherId) },
     select: { schoolId: true, schoolStatus: true },
   })
+  const includeArchived = request.nextUrl.searchParams.get('includeArchived') === 'true'
   const classes = await prisma.teacherClass.findMany({
-    where: { teacherId: BigInt(session.teacherId) },
+    where: {
+      teacherId: BigInt(session.teacherId),
+      ...(includeArchived ? {} : { archivedAt: null }),
+    },
     include: {
       subjects: true,
       _count: { select: { enrollments: true } },
@@ -32,6 +36,7 @@ export async function GET() {
       subjects: c.subjects.map((s) => s.subjectName),
       studentCount: c._count.enrollments,
       createdAt: c.createdAt,
+      archivedAt: c.archivedAt?.toISOString() ?? null,
     })),
   )
   response.headers.set('x-school-managed', String(Boolean(teacher?.schoolId && teacher.schoolStatus === 'APPROVED')))

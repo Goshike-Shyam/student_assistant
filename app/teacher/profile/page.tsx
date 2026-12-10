@@ -6,6 +6,7 @@ import { ArrowLeft } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { PasswordConfirmModal } from '@/components/profile/PasswordConfirmModal'
 import { PasswordInput } from '@/components/shared/PasswordInput'
+import { InlineSpinner } from '@/components/shared/loaders'
 
 interface TeacherProfile {
   name: string
@@ -26,6 +27,8 @@ export default function TeacherProfilePage() {
   const [saving, setSaving] = useState(false)
   const [showModal, setShowModal] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
+  const [sessionBusy, setSessionBusy] = useState(false)
+  const [sessionError, setSessionError] = useState('')
 
   useEffect(() => {
     fetch('/api/teacher/profile')
@@ -85,6 +88,10 @@ export default function TeacherProfilePage() {
         setErrors({ general: data.error ?? 'Save failed. Please try again.' })
         return
       }
+      if (data.signedOut) {
+        window.location.replace('/teacher/login?reason=password_changed')
+        return
+      }
 
       const savedProfile = (form ?? profile ?? {
         name: '',
@@ -120,6 +127,36 @@ export default function TeacherProfilePage() {
     setConfirmPassword('')
     setIsEditing(false)
   }
+
+  const signOutEverywhere = async () => {
+    if (!window.confirm('Sign out of this account on all devices?')) return
+    setSessionBusy(true)
+    setSessionError('')
+    try {
+      const response = await fetch('/api/teacher/sessions/revoke', { method: 'POST' })
+      const data = await response.json()
+      if (data.signedOut) {
+        window.location.replace('/teacher/login?reason=signed_out')
+        return
+      }
+      throw new Error(data.error ?? 'Could not sign out on all devices.')
+    } catch (error) {
+      setSessionError(error instanceof Error ? error.message : 'Could not sign out on all devices.')
+    } finally {
+      setSessionBusy(false)
+    }
+  }
+
+  const sessionsPanel = (
+    <section className="mt-6 rounded-xl border border-gray-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-800" aria-labelledby="teacher-sessions-heading">
+      <h2 id="teacher-sessions-heading" className="text-lg font-semibold text-gray-900 dark:text-gray-100">Sessions</h2>
+      <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">Sign out of this account on every device.</p>
+      {sessionError ? <p role="alert" className="mt-3 text-sm text-red-700">{sessionError}</p> : null}
+      <div className="mt-4" aria-live="polite">
+        <InlineSpinner loading={sessionBusy} label="Sign out of all devices" loadingLabel="Signing out..." onClick={() => void signOutEverywhere()} className="bg-red-700 text-white hover:bg-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500" />
+      </div>
+    </section>
+  )
 
   if (loading) {
     return (
@@ -182,6 +219,7 @@ export default function TeacherProfilePage() {
             </div>
           ))}
         </div>
+        {sessionsPanel}
       </div>
     )
   }
@@ -364,6 +402,7 @@ export default function TeacherProfilePage() {
       </div>
 
       <PasswordConfirmModal isOpen={showModal} onClose={() => setShowModal(false)} onConfirmed={handleConfirmed} />
+      {sessionsPanel}
     </div>
   )
 }

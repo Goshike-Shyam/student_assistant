@@ -6,9 +6,17 @@ import { Building2, LogOut, Volume2 } from 'lucide-react';
 import type { Route } from "next";
 import { ThemeToggle } from '@/components/shared/ThemeToggle';
 import { AppLogo } from '@/components/ui/app-logo';
+import { useEffect, useState } from 'react'
 
 export function AdminSidebar() {
   const pathname = usePathname();
+  const [pendingLinkRequests, setPendingLinkRequests] = useState(0)
+  useEffect(() => {
+    fetch('/api/admin/link-requests')
+      .then((response) => response.json())
+      .then((result) => setPendingLinkRequests(Number(result.pendingCount) || 0))
+      .catch(() => setPendingLinkRequests(0))
+  }, [])
   type NavItem = {
     id: string;
     label: string;
@@ -21,6 +29,7 @@ export function AdminSidebar() {
     { id: 'financials', label: 'Financials', icon: 'account_balance_wallet', href: '/admin/financials' as Route },
     { id: 'users', label: 'User Management', icon: 'manage_accounts', href: '/admin/users' as Route },
     { id: 'schools', label: 'Schools', icon: <Building2 size={18} aria-hidden="true" />, href: '/admin/schools' as Route },
+    { id: 'school-link-requests', label: 'School link requests', icon: <Building2 size={18} aria-hidden="true" />, href: '/admin/schools/link-requests' as Route },
     { id: 'school-leads', label: 'Leads', icon: <Building2 size={18} aria-hidden="true" />, href: '/admin/schools/leads' as Route },
     { id: 'feedback', label: 'Feedback', icon: 'chat', href: '/admin/feedback' as Route },
     { id: 'link-parent', label: 'Link Parent-Child', icon: 'link', href: '/admin/link-parent' as Route },
@@ -83,6 +92,7 @@ export function AdminSidebar() {
             >
               <span className="mat text-[18px]">{item.icon}</span>
             {item.label}
+            {item.id === 'school-link-requests' && pendingLinkRequests > 0 ? <span className="ml-auto rounded-full bg-amber-500 px-2 py-0.5 text-xs font-bold text-slate-950">{pendingLinkRequests}</span> : null}
           </Link>
         ))}
         </div>

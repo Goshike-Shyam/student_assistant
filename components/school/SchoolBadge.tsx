@@ -1,3 +1,7 @@
+'use client'
+
+import { useState } from 'react'
+
 interface SchoolBadgeProps {
   name: string
   logoUrl: string | null
@@ -5,13 +9,14 @@ interface SchoolBadgeProps {
 }
 
 export function SchoolBadge({ name, logoUrl, size = 36 }: SchoolBadgeProps) {
+  const [failedLogoUrl, setFailedLogoUrl] = useState<string | null>(null)
   const initials = name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || 'S'
   return (
     <span
       className="inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-800"
       style={{ width: size, height: size }}
     >
-      {logoUrl ? (
+      {logoUrl && failedLogoUrl !== logoUrl ? (
         <img
           src={logoUrl}
           alt={`${name} logo`}
@@ -19,6 +24,7 @@ export function SchoolBadge({ name, logoUrl, size = 36 }: SchoolBadgeProps) {
           height={size}
           loading="lazy"
           decoding="async"
+          onError={() => setFailedLogoUrl(logoUrl)}
           className="h-full w-full object-contain"
         />
       ) : (

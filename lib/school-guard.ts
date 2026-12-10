@@ -12,6 +12,25 @@ export type SchoolGuardResult =
   | { ok: true; context: SchoolContext }
   | { ok: false; response: NextResponse }
 
+export async function assertNoRollover(schoolId: bigint): Promise<NextResponse | null> {
+  const rows = await prisma.$queryRaw<Array<{ in_progress: boolean }>>`
+    SELECT EXISTS (
+      SELECT 1
+      FROM school_rollovers
+      WHERE school_id = ${schoolId}
+        AND status = 'RUNNING'
+    ) AS in_progress
+  `
+  if (!rows[0]?.in_progress) return null
+  return NextResponse.json(
+    {
+      code: 'ROLLOVER_IN_PROGRESS',
+      message: 'Your school is updating its academic year. Please try again later.',
+    },
+    { status: 409 },
+  )
+}
+
 export async function requireSchool(_request?: Request): Promise<SchoolGuardResult> {
   const session = await getSchoolSession()
   if (!session) {

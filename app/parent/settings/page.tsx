@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import { X } from 'lucide-react'
 import { PasswordInput } from '@/components/shared/PasswordInput'
+import { InlineSpinner } from '@/components/shared/loaders'
 
 function PasswordConfirmModal({
   open,
@@ -71,6 +72,7 @@ export default function SettingsPage() {
   const [showConfirm, setShowConfirm] = useState(false)
   const [saveLoading, setSaveLoading] = useState(false)
   const [message, setMessage] = useState('')
+  const [sessionBusy, setSessionBusy] = useState(false)
 
   useEffect(() => {
     const loadData = async () => {
@@ -119,6 +121,10 @@ export default function SettingsPage() {
       if (!response.ok) {
         throw new Error(payload.error ?? 'Unable to save settings')
       }
+      if (payload.signedOut) {
+        window.location.replace('/parent/login?reason=password_changed')
+        return
+      }
 
       setIsEditing(false)
       setShowConfirm(false)
@@ -128,6 +134,25 @@ export default function SettingsPage() {
       setMessage(error instanceof Error ? error.message : 'Settings could not be saved.')
     } finally {
       setSaveLoading(false)
+    }
+  }
+
+  const signOutEverywhere = async () => {
+    if (!window.confirm('Sign out of this account on all devices?')) return
+    setSessionBusy(true)
+    setMessage('')
+    try {
+      const response = await fetch('/api/parent/sessions/revoke', { method: 'POST' })
+      const payload = await response.json()
+      if (payload.signedOut) {
+        window.location.replace('/parent/login?reason=signed_out')
+        return
+      }
+      throw new Error(payload.error ?? 'Could not sign out on all devices.')
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Could not sign out on all devices.')
+    } finally {
+      setSessionBusy(false)
     }
   }
 
@@ -277,6 +302,14 @@ export default function SettingsPage() {
               </label>
             ))}
           </div>
+
+          <section className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-800" aria-labelledby="parent-sessions-heading">
+            <h2 id="parent-sessions-heading" className="text-lg font-semibold text-gray-900 dark:text-gray-100">Sessions</h2>
+            <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">Sign out of this account on every device.</p>
+            <div className="mt-4" aria-live="polite">
+              <InlineSpinner loading={sessionBusy} label="Sign out of all devices" loadingLabel="Signing out..." onClick={() => void signOutEverywhere()} className="bg-red-700 text-white hover:bg-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500" />
+            </div>
+          </section>
         </div>
       </div>
 

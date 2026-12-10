@@ -10,6 +10,8 @@ import {
   sendTeacherVerification,
 } from '@/lib/teacher-registration'
 import { applyStudentToSection } from '@/lib/school-sync'
+import { renderSchoolEmail } from '@/lib/emails/templates'
+import { sendSchoolEmail } from '@/lib/emails/send'
 
 export type SchoolJoinRole = 'STUDENT' | 'TEACHER'
 
@@ -27,6 +29,7 @@ export type SchoolJoinFailureCode =
   | 'INVALID_PASSWORD'
   | 'INVALID_TEACHER_PASSWORD'
   | 'EMAIL_EXISTS'
+  | 'ROLLOVER_IN_PROGRESS'
 
 export class SchoolJoinError extends Error {
   constructor(readonly code: SchoolJoinFailureCode) {
@@ -286,6 +289,13 @@ export async function joinStudent(
     role: 'STUDENT',
   })
   if (target.role !== 'STUDENT') throw new SchoolJoinError('INVALID_TARGET')
+  const rollover = await prisma.$queryRaw<Array<{ in_progress: boolean }>>`
+    SELECT EXISTS (
+      SELECT 1 FROM school_rollovers
+      WHERE school_id = ${target.school.id} AND status = 'RUNNING'
+    ) AS in_progress
+  `
+  if (rollover[0]?.in_progress) throw new SchoolJoinError('ROLLOVER_IN_PROGRESS')
   const passwordHash = await hashPassword(input.password)
 
   try {
@@ -455,5 +465,24 @@ export async function joinTeacher(
   }
 
   const emailSent = await sendTeacherVerification(email, name, prepared.verifyToken)
+  const admins = await prisma.schoolAdmin.findMany({
+    where: { schoolId: target.school.id },
+    select: { id: true, email: true },
+  })
+  const hourKey = new Date().toISOString().slice(0, 13)
+  const template = renderSchoolEmail({
+    type: 'TEACHER_REQUEST_PENDING',
+    schoolName: target.school.name,
+    message: `${name} requested to join your school as a teacher. Review the request in the school portal.`,
+  })
+  for (const admin of admins) {
+    await sendSchoolEmail({
+      type: 'TEACHER_REQUEST_PENDING',
+      to: admin.email,
+      schoolId: target.school.id,
+      dedupeKey: `TEACHER_REQUEST_PENDING:${target.school.id}:${hourKey}:${admin.id}`,
+      ...template,
+    })
+  }
   return { schoolName: target.school.name, emailSent }
 }

@@ -57,12 +57,30 @@ export const RATE_LIMITS = {
     perIp: 5,
     window: 3600,
   },
+  SCHOOL_LINK: {
+    perUser: 5,
+    window: 86400,
+  },
+  SCHOOL_BRAND: {
+    perIp: 60,
+    window: 600,
+  },
+  SCHOOL_FORGOT: {
+    perIp: 5,
+    perEmail: 3,
+    ipWindow: 3600,
+    emailWindow: 86400,
+  },
   SCHOOL_EXPORT: {
     perAdmin: 10,
     window: 3600,
   },
   SCHOOL_REPORT_REFRESH: {
     perAdmin: 30,
+    window: 3600,
+  },
+  SESSION_REVOKE: {
+    perAccount: 10,
     window: 3600,
   },
 } as const
@@ -321,6 +339,46 @@ export async function checkSchoolLeadRateLimit(req: NextRequest): Promise<RateLi
   )
 }
 
+export async function checkStudentSchoolLinkRateLimit(userId: string): Promise<RateLimitResult> {
+  const limits = RATE_LIMITS.SCHOOL_LINK
+  return checkPublicRateLimitFailOpen(
+    `sa:rl:SCHOOL_LINK:user:${createHash('sha256').update(userId).digest('hex')}`,
+    limits.perUser,
+    limits.window,
+  )
+}
+
+export async function checkSchoolBrandRateLimit(req: NextRequest): Promise<RateLimitResult> {
+  const ip = sanitiseIP(extractIP(req))
+  const limits = RATE_LIMITS.SCHOOL_BRAND
+  return checkPublicRateLimitFailOpen(
+    `sa:rl:SCHOOL_BRAND:ip:${ip}`,
+    limits.perIp,
+    limits.window,
+  )
+}
+
+export async function checkSchoolForgotRateLimit(req: NextRequest, email: string): Promise<RateLimitResult> {
+  const ip = sanitiseIP(extractIP(req))
+  const emailHash = createHash('sha256').update(email.trim().toLowerCase()).digest('hex')
+  const limits = RATE_LIMITS.SCHOOL_FORGOT
+  const [ipResult, emailResult] = await Promise.all([
+    checkPublicRateLimitFailOpen(
+      `sa:rl:SCHOOL_FORGOT:ip:${ip}`,
+      limits.perIp,
+      limits.ipWindow,
+    ),
+    checkPublicRateLimitFailOpen(
+      `sa:rl:SCHOOL_FORGOT:email:${emailHash}`,
+      limits.perEmail,
+      limits.emailWindow,
+    ),
+  ])
+  return ipResult.allowed && emailResult.allowed
+    ? { allowed: true }
+    : { allowed: false, retryAfterSecs: Math.max(ipResult.retryAfterSecs ?? 0, emailResult.retryAfterSecs ?? 0) }
+}
+
 async function checkSchoolAdminRateLimit(
   feature: 'SCHOOL_EXPORT' | 'SCHOOL_REPORT_REFRESH',
   adminId: string | bigint,
@@ -339,6 +397,16 @@ export async function checkSchoolExportRateLimit(adminId: string | bigint): Prom
 
 export async function checkSchoolReportRefreshRateLimit(adminId: string | bigint): Promise<RateLimitResult> {
   return checkSchoolAdminRateLimit('SCHOOL_REPORT_REFRESH', adminId)
+}
+
+export async function checkSessionRevokeRateLimit(accountKey: string): Promise<RateLimitResult> {
+  const limits = RATE_LIMITS.SESSION_REVOKE
+  const accountHash = createHash('sha256').update(accountKey).digest('hex')
+  return checkPublicRateLimitFailOpen(
+    `sa:rl:SESSION_REVOKE:account:${accountHash}`,
+    limits.perAccount,
+    limits.window,
+  )
 }
 
 export async function getRateLimitUsage(feature: RateLimitFeature, childId: string, req: NextRequest) {

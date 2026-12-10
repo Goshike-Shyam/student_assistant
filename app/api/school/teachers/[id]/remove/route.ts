@@ -1,14 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prismaClient'
 import { logSchoolAudit } from '@/lib/school-audit'
-import { requireSchool } from '@/lib/school-guard'
+import { assertNoRollover, requireSchool } from '@/lib/school-guard'
 import { schoolApiError } from '@/lib/school-api'
+import { revokeSessions } from '@/lib/session-revocation'
 
 interface RouteContext { params: Promise<{ id: string }> }
 
 export async function POST(request: NextRequest, { params }: RouteContext) {
   const guarded = await requireSchool(request)
   if (!guarded.ok) return guarded.response
+  const rolloverResponse = await assertNoRollover(guarded.context.schoolId)
+  if (rolloverResponse) return rolloverResponse
   const { id } = await params
   if (!/^\d+$/.test(id)) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   try {
@@ -26,6 +29,10 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
       data: { schoolId: null, schoolStatus: null },
     })
     if (removed.count !== 1) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    await revokeSessions('teacher', teacher.id.toString(), {
+      actor: { type: 'SCHOOL_ADMIN', id: guarded.context.adminId.toString() },
+      reason: 'SCHOOL_TEACHER_REMOVED',
+    })
     logSchoolAudit({ actorType: 'SCHOOL_ADMIN', actorId: guarded.context.adminId.toString(), schoolId: guarded.context.schoolId, action: 'TEACHER_REMOVED', target: id })
     return NextResponse.json({ ok: true })
   } catch (error) {

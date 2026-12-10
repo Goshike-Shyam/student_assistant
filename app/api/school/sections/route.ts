@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prismaClient'
 import { logSchoolAudit } from '@/lib/school-audit'
-import { boardBelongsToSchool, requireSchool, validSchoolGrade, validSectionLabel } from '@/lib/school-guard'
+import { assertNoRollover, boardBelongsToSchool, requireSchool, validSchoolGrade, validSectionLabel } from '@/lib/school-guard'
 import { schoolApiError } from '@/lib/school-api'
 
 export async function GET(request: NextRequest) {
@@ -36,6 +36,8 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const guarded = await requireSchool(request)
   if (!guarded.ok) return guarded.response
+  const rolloverResponse = await assertNoRollover(guarded.context.schoolId)
+  if (rolloverResponse) return rolloverResponse
   let body: Record<string, unknown>
   try {
     const value: unknown = await request.json()

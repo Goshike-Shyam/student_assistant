@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { AppLogo } from '@/components/ui/app-logo';
 import { PasswordInput } from '@/components/shared/PasswordInput';
 import { InlineSpinner } from '@/components/shared/loaders';
+import { SchoolBadge } from '@/components/school/SchoolBadge'
 
 interface User {
   id?: string;
@@ -36,15 +37,41 @@ export default function SignInForm() {
   const [schoolCode, setSchoolCode] = useState('');
   const [admissionNo, setAdmissionNo] = useState('');
   const [joinedNotice, setJoinedNotice] = useState('');
+  const [sessionNotice, setSessionNotice] = useState('');
   const [status, setStatus] = useState<string | null>(null);
   const [session, setSession] = useState<User | null>(null);
+  const [schoolBrand, setSchoolBrand] = useState<{ name: string; logoUrl: string | null } | null>(null);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const code = params.get('school');
-    if (code) {
-      setSchoolCode(code.toUpperCase());
-      setMode('school');
+    const reason = params.get('reason')
+    if (reason === 'signed_out') setSessionNotice('You were signed out on all devices. Please sign in again.')
+    if (reason === 'password_changed') setSessionNotice('Your password was updated. Please sign in again.')
+    const queryCode = params.get('school')?.toUpperCase() ?? '';
+    const storedCode = localStorage.getItem('sa_school_code')?.toUpperCase() ?? '';
+    const code = queryCode || storedCode;
+    if (!/^SCH[A-Z2-9]{6}$/.test(code)) {
+      localStorage.removeItem('sa_school_code');
+      setMode('email');
+    } else {
+      fetch(`/api/schools/brand?code=${encodeURIComponent(code)}`)
+        .then((response) => response.json())
+        .then((result: { found?: boolean; name?: string; logoUrl?: string | null }) => {
+          if (result.found && typeof result.name === 'string') {
+            setSchoolBrand({ name: result.name, logoUrl: result.logoUrl ?? null });
+            setSchoolCode(code);
+            setMode('school');
+          } else {
+            localStorage.removeItem('sa_school_code');
+            setSchoolBrand(null);
+            setMode('email');
+          }
+        })
+        .catch(() => {
+          localStorage.removeItem('sa_school_code');
+          setSchoolBrand(null);
+          setMode('email');
+        });
     }
     if (params.get('joined') === '1') {
       setJoinedNotice('Your account has been created. Sign in with your school code and admission number.');
@@ -70,6 +97,7 @@ export default function SignInForm() {
       }
 
       const data = await response.json();
+      if (mode === 'school') localStorage.setItem('sa_school_code', schoolCode);
       
       // Store user information in localStorage for the site-header and other components
       localStorage.setItem('userId', data.user?.id || '');
@@ -114,7 +142,14 @@ export default function SignInForm() {
       </div>
 
       <div className="mb-8">
-        <h1 className="qs font-bold text-[38px] text-[#0b1c30] dark:text-slate-100 leading-tight mb-2">Welcome Back</h1>
+        {schoolBrand && mode === 'school' ? (
+          <div className="mb-4 flex items-center gap-3">
+            <SchoolBadge name={schoolBrand.name} logoUrl={schoolBrand.logoUrl} size={48} />
+            <h1 className="qs font-bold text-2xl text-[#0b1c30] dark:text-slate-100 leading-tight">Sign in to {schoolBrand.name}</h1>
+          </div>
+        ) : (
+          <h1 className="qs font-bold text-[38px] text-[#0b1c30] dark:text-slate-100 leading-tight mb-2">Welcome Back</h1>
+        )}
         <p className="text-[#6d7b6c] dark:text-slate-400 text-base">Sign in to your account to access your learning dashboard.</p>
       </div>
 
@@ -143,6 +178,7 @@ export default function SignInForm() {
         </div>
       ) : (
         <form className="space-y-5" onSubmit={handleSignIn}>
+          {sessionNotice ? <p role="status" className="rounded-lg bg-blue-50 p-3 text-sm text-blue-800 dark:bg-blue-950 dark:text-blue-200">{sessionNotice}</p> : null}
           {joinedNotice ? <p role="status" aria-live="polite" className="rounded-lg bg-green-50 p-3 text-sm text-green-800 dark:bg-green-950 dark:text-green-200">{joinedNotice}</p> : null}
           <fieldset className="space-y-2">
             <legend className="text-sm font-semibold text-[#0b1c30] dark:text-slate-100">Sign in with</legend>
@@ -155,6 +191,11 @@ export default function SignInForm() {
               School code
             </label>
           </fieldset>
+          {schoolBrand && mode === 'school' ? (
+            <button type="button" onClick={() => { setMode('email'); setStatus(null); }} className="min-h-[44px] text-sm font-semibold text-[#0058be] hover:underline">
+              Use email sign-in instead
+            </button>
+          ) : null}
           {mode === 'email' ? <div>
             <label htmlFor="signin-email" className="block text-sm font-semibold text-[#0b1c30] dark:text-slate-100 mb-2.5">Email address</label>
             <input

@@ -30,7 +30,13 @@ export async function GET(request: NextRequest) {
 
   try {
     const submissions = await prisma.teacherAssignmentSubmission.findMany({
-      where: { childId },
+      where: {
+        childId,
+        OR: [
+          { status: { in: ['SUBMITTED', 'REVIEWED', 'RELEASED'] } },
+          { assignment: { class: { archivedAt: null } } },
+        ],
+      },
       include: {
         assignment: {
           include: {

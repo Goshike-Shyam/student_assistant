@@ -14,6 +14,7 @@ interface ClassData {
   academicYear: string
   subjects: string[]
   studentCount: number
+  archivedAt: string | null
 }
 
 const GRADE_OPTIONS = ['1','2','3','4','5','6','7','8','9','10','11','12']
@@ -25,6 +26,7 @@ export default function TeacherClassesPage() {
   const [error, setError] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [schoolManaged, setSchoolManaged] = useState(false)
+  const [showArchived, setShowArchived] = useState(false)
   const [form, setForm] = useState({
     className: '',
     grade: '',
@@ -47,9 +49,9 @@ export default function TeacherClassesPage() {
     }
   }, [form.grade, form.board])
 
-  async function fetchClasses() {
+  async function fetchClasses(includeArchived = showArchived) {
     try {
-      const res = await fetch('/api/teacher/classes')
+      const res = await fetch(`/api/teacher/classes${includeArchived ? '?includeArchived=true' : ''}`)
       const data = await res.json()
       if (!res.ok) throw new Error(data.error)
       setSchoolManaged(res.headers.get('x-school-managed') === 'true')
@@ -138,6 +140,19 @@ export default function TeacherClassesPage() {
           </button>
         ) : null}
       </div>
+      <label className="mb-6 flex w-fit items-center gap-2 text-sm text-gray-700 dark:text-slate-300">
+        <input
+          type="checkbox"
+          checked={showArchived}
+          onChange={(event) => {
+            const checked = event.target.checked
+            setShowArchived(checked)
+            void fetchClasses(checked)
+          }}
+          className="h-4 w-4 rounded border-gray-300 text-[#006e2f] focus:ring-[#006e2f]"
+        />
+        Show archived classes
+      </label>
 
       {error && (
         <div role="alert" className="mb-6 p-4 bg-red-50 border border-red-200 rounded-xl text-red-700">
@@ -302,6 +317,7 @@ export default function TeacherClassesPage() {
                   {cls.academicYear}
                 </span>
               </div>
+              {cls.archivedAt ? <p className="text-xs font-medium text-slate-500">Archived · read-only</p> : null}
 
               {/* Subject pills */}
               <div className="flex flex-wrap gap-1.5" aria-label="Subjects">
@@ -320,7 +336,7 @@ export default function TeacherClassesPage() {
               </p>
 
               {/* Actions */}
-              <div className="flex flex-col gap-2 mt-auto pt-2 border-t border-gray-100 dark:border-slate-700">
+              {!cls.archivedAt ? <div className="flex flex-col gap-2 mt-auto pt-2 border-t border-gray-100 dark:border-slate-700">
                 <Link
                   href={`/teacher/classes/${cls.id}/students`}
                   className="flex items-center gap-2 min-h-[40px] px-4 py-2 rounded-lg border border-gray-200 dark:border-slate-600 text-sm font-medium text-gray-700 dark:text-slate-200 hover:bg-gray-50 dark:hover:bg-slate-800 transition-colors focus-visible:ring-2 focus-visible:ring-[#006e2f] focus-visible:outline-none"
@@ -347,7 +363,7 @@ export default function TeacherClassesPage() {
                   )}
                   {copiedId === cls.id ? 'Link Copied!' : 'Generate Invite Link'}
                 </button>
-              </div>
+              </div> : null}
             </article>
           ))}
         </div>

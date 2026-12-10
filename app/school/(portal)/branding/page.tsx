@@ -8,8 +8,15 @@ export default async function SchoolBrandingPage() {
   if (!session) redirect('/school/login')
   const admin = await prisma.schoolAdmin.findUnique({
     where: { id: BigInt(session.sub) },
-    select: { school: { select: { name: true, logoUrl: true } } },
+    select: { school: { select: { name: true, logoUrl: true, schoolCode: true, loginBrandingEnabled: true } } },
   })
   if (!admin) redirect('/school/login')
-  return <SchoolBrandingClient schoolName={admin.school.name} initialLogoUrl={admin.school.logoUrl} />
+  return (
+    <SchoolBrandingClient
+      schoolName={admin.school.name}
+      initialLogoUrl={admin.school.logoUrl}
+      schoolCode={admin.school.schoolCode}
+      initialLoginBrandingEnabled={admin.school.loginBrandingEnabled}
+    />
+  )
 }

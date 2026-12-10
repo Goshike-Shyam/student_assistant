@@ -2,11 +2,13 @@
 
 import { useState } from 'react'
 import { useSearchParams } from 'next/navigation'
+import Link from 'next/link'
 import { InlineSpinner } from '@/components/shared/loaders'
 import { PasswordInput } from '@/components/shared/PasswordInput'
 
 export function SchoolLoginForm() {
   const searchParams = useSearchParams()
+  const reason = searchParams.get('reason')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState(
@@ -42,6 +44,13 @@ export function SchoolLoginForm() {
       <section className="w-full rounded-2xl border border-slate-200 bg-white p-8 shadow-lg dark:border-slate-700 dark:bg-slate-900">
         <h1 className="text-2xl font-bold text-slate-900 dark:text-white">School administrator sign in</h1>
         <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">Sign in to manage your school account.</p>
+        {reason === 'signed_out' || reason === 'password_changed' ? (
+          <p role="status" className="mt-4 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">
+            {reason === 'signed_out'
+              ? 'You were signed out on all devices. Please sign in again.'
+              : 'Your password was updated. Please sign in again.'}
+          </p>
+        ) : null}
         <form className="mt-6 space-y-5" onSubmit={submit}>
           <div>
             <label htmlFor="school-email" className="mb-1.5 block text-sm font-medium">Email address</label>
@@ -73,6 +82,9 @@ export function SchoolLoginForm() {
               className="w-full bg-blue-700 text-white hover:bg-blue-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
             />
           </div>
+          <Link href="/school/forgot" className="inline-flex min-h-[44px] items-center text-sm font-medium text-blue-700 hover:underline">
+            Forgot password?
+          </Link>
         </form>
       </section>
     </main>

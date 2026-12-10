@@ -400,3 +400,24 @@ Breadcrumbs on teacher assignments review page should have hyperlinks to go back
 Top bar menu items - Home, Practice, Research and Assignment taking teacher to student account from the cache. These top bar menu items should be changed to relevant Teacher menu items. Ask questions which menu bar buttons should be specified for Student/Teacher and Admin.
 Top bar menu items bar is overlapping the Teacher/Assignments page. Menu bar should not overlap on any other page in the application.
 Notificaion Bell and Settings buttons on the top menu bar are invisible. 
+
+---
+
+## Latest status - 10 December 2026
+
+### Batch 6: School year rollover, link requests, email/cron, password reset, and login branding
+
+- [x] Added the Batch 6 schema changes and verification query in `sql/school_batch6.sql`; SQL is written for the `public` schema.
+- [x] Added rollover planning/execution APIs and the school/platform-admin year-end wizard.
+- [x] Added rollover guards to school mutations and student/teacher school-link execution.
+- [x] Added teacher archived-class handling and filtered stale unfinished student assignments.
+- [x] Added student and teacher school-link request flows, school-admin review, and platform-admin decision queue.
+- [x] Added shared school email sending/templates, daily notification cron, setup-link email, and licence renewal.
+- [x] Added school-admin forgot/reset password flow and student/teacher sign-in branding.
+- [x] Added Batch 6 Playwright smoke tests for cron authorization and malformed public school-brand codes.
+- [x] Verified `npx tsc --noEmit`, `npm run build`, and the two Batch 6 smoke tests.
+- [ ] Apply `sql/school_batch6.sql` to the intended database after confirming Batches 1-5 are present. Do not use `prisma db push`.
+- [ ] Run seeded database-backed end-to-end checks for rollover, paid-user linking, cron reminders, password reset, and branded login.
+- [ ] Configure the Batch 6 Playwright tests in the nightly workflow when/if a nightly workflow is added; no workflow configuration was present during this update.
+
+The database migration has not been applied. Existing issue notes above are retained as backlog/history.

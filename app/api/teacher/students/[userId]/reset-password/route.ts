@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prismaClient'
 import { getTeacherSession } from '@/lib/teacher-auth'
 import { generateSchoolTemporaryPassword, hashSchoolPassword } from '@/lib/school-password'
+import { revokeSessions } from '@/lib/session-revocation'
 
 interface RouteContext {
   params: Promise<{ userId: string }>
@@ -70,6 +71,10 @@ export async function POST(_request: NextRequest, { params }: RouteContext) {
       return true
     })
     if (!updated) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+    await revokeSessions('user', userId, {
+      actor: { type: 'SYSTEM', id: session.teacherId },
+      reason: 'TEMP_PASSWORD_RESET',
+    })
     return NextResponse.json({ temporaryPassword })
   } catch (error) {
     console.error('[teacher/students/reset-password POST] Failed:', error)

@@ -1,13 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prismaClient'
 import { logSchoolAudit } from '@/lib/school-audit'
-import { requireSchool } from '@/lib/school-guard'
+import { assertNoRollover, requireSchool } from '@/lib/school-guard'
 import { schoolApiError } from '@/lib/school-api'
 import { generateClasses } from '@/lib/school-sync'
 
 export async function POST(request: NextRequest) {
   const guarded = await requireSchool(request)
   if (!guarded.ok) return guarded.response
+  const rolloverResponse = await assertNoRollover(guarded.context.schoolId)
+  if (rolloverResponse) return rolloverResponse
   let body: Record<string, unknown>
   try {
     const value: unknown = await request.json()

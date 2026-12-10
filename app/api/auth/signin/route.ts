@@ -37,6 +37,7 @@ function createSignInResponse(user: SignInUser) {
     role: 'STUDENT',
     board: user.curriculum ?? 'CBSE',
     exp: getDailySessionExpiresAt(),
+    iat: Math.floor(Date.now() / 1000),
     trialEndsAt: null,
     subscriptionStatus: null,
   }), {

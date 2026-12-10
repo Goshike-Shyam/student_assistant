@@ -11,7 +11,18 @@ interface Student {
   section: { id: string; label: string } | null
   status: string
 }
-interface Section { id: string; grade: string; label: string }
+interface Section { id: string; grade: string; label: string; academicYear?: { status: string } }
+interface LinkRequest {
+  id: string
+  type: string
+  name: string
+  email: string
+  admissionNo: string | null
+  sectionId: string | null
+  hasPaidPlan: boolean
+  status: string
+  requestedAt: string
+}
 
 async function requestJson(url: string, init?: RequestInit) {
   const response = await fetch(url, init)
@@ -37,6 +48,9 @@ export default function SchoolStudentsPage() {
   const [editAdmissionNo, setEditAdmissionNo] = useState('')
   const [editSectionId, setEditSectionId] = useState('')
   const [temporaryPassword, setTemporaryPassword] = useState('')
+  const [activeTab, setActiveTab] = useState<'students' | 'links'>('students')
+  const [linkRequests, setLinkRequests] = useState<LinkRequest[]>([])
+  const [linkSectionIds, setLinkSectionIds] = useState<Record<string, string>>({})
 
   async function loadStudents() {
     setLoading(true); setError('')
@@ -53,12 +67,46 @@ export default function SchoolStudentsPage() {
     } finally { setLoading(false) }
   }
 
+  async function loadLinkRequests() {
+    try {
+      const rows = await requestJson('/api/school/link-requests')
+      setLinkRequests(rows)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Unable to load link requests')
+    }
+  }
+
   useEffect(() => {
     void requestJson('/api/school/sections')
       .then(setSections)
       .catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'Unable to load sections'))
   }, [])
   useEffect(() => { void loadStudents() }, [query, grade, sectionId, page])
+  useEffect(() => { void loadLinkRequests() }, [])
+
+  async function decideLinkRequest(row: LinkRequest, approve: boolean) {
+    const section = linkSectionIds[row.id] ?? row.sectionId ?? ''
+    if (approve && row.type === 'student' && !section) {
+      setError('Choose an active-year section before approving this student.')
+      return
+    }
+    if (!approve && !window.confirm(`Reject ${row.name}'s school link request?`)) return
+    setSaving(true); setError(''); setNotice('')
+    try {
+      const result = await requestJson(`/api/school/link-requests/${row.id}/decision`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          approve,
+          ...(approve && row.type === 'student' ? { sectionId: section } : {}),
+        }),
+      })
+      setNotice(result.pending ? result.message : approve ? 'Link request approved.' : 'Link request rejected.')
+      await loadLinkRequests()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Unable to decide this request')
+    } finally { setSaving(false) }
+  }
 
   function startEdit(student: Student) {
     setEditing(student)
@@ -121,6 +169,11 @@ export default function SchoolStudentsPage() {
   return (
     <div className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
       <header><h1 className="text-2xl font-bold">Students</h1><p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Search, update, and manage school student accounts.</p></header>
+      <div role="tablist" aria-label="Student management" className="flex flex-wrap gap-2">
+        <button type="button" role="tab" aria-selected={activeTab === 'students'} onClick={() => setActiveTab('students')} className="min-h-[44px] rounded-lg border px-4 font-medium">Students</button>
+        <button type="button" role="tab" aria-selected={activeTab === 'links'} onClick={() => setActiveTab('links')} className="min-h-[44px] rounded-lg border px-4 font-medium">Link requests ({linkRequests.length})</button>
+      </div>
+      {activeTab === 'students' ? <>
       <div className="grid gap-3 sm:grid-cols-3">
         <div><label htmlFor="student-search" className="mb-1 block text-sm font-medium">Search students</label><input id="student-search" type="search" value={query} onChange={(event) => { setQuery(event.target.value); setPage(1) }} placeholder="Name or admission number" className="min-h-[44px] w-full rounded-lg border px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-slate-600 dark:bg-slate-950" /></div>
         <div><label htmlFor="student-grade-filter" className="mb-1 block text-sm font-medium">Filter by grade</label><select id="student-grade-filter" value={grade} onChange={(event) => { setGrade(event.target.value); setPage(1) }} className="min-h-[44px] w-full rounded-lg border px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-slate-600 dark:bg-slate-950"><option value="">All grades</option>{Array.from({ length: 12 }, (_, index) => String(index + 1)).map((value) => <option key={value} value={value}>Grade {value}</option>)}</select></div>
@@ -167,6 +220,31 @@ export default function SchoolStudentsPage() {
           <div className="flex justify-end gap-2"><button type="button" onClick={() => setTemporaryPassword('')} className="min-h-[44px] rounded-lg border px-4">Close</button><button type="button" onClick={() => void copyPassword()} className="min-h-[44px] rounded-lg bg-blue-700 px-4 font-semibold text-white">Copy</button></div>
         </div>
       </div> : null}
+      </> : (
+        <section className="space-y-4">
+          <h2 className="text-lg font-semibold">Pending link requests</h2>
+          {linkRequests.length === 0 ? <p className="rounded-xl border border-dashed p-8 text-center text-slate-600">No pending link requests.</p> : linkRequests.map((row) => (
+            <article key={row.id} className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div><h3 className="font-semibold">{row.name} <span className="font-normal text-slate-500">· {row.type}</span></h3><p className="text-sm text-slate-600">{row.email}</p><p className="mt-1 text-sm text-slate-600">Admission no.: {row.admissionNo ?? '—'} · Requested {new Date(row.requestedAt).toLocaleDateString()}</p></div>
+                {row.hasPaidPlan ? <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900">Paid personal plan</span> : null}
+              </div>
+              {row.type === 'student' ? (
+                <label className="mt-4 block max-w-sm text-sm font-medium">Active-year section
+                  <select value={linkSectionIds[row.id] ?? row.sectionId ?? ''} onChange={(event) => setLinkSectionIds((state) => ({ ...state, [row.id]: event.target.value }))} className="mt-1 min-h-[44px] w-full rounded-lg border px-3 dark:border-slate-600 dark:bg-slate-950">
+                    <option value="">Choose section</option>
+                    {sections.filter((section) => section.academicYear?.status === 'ACTIVE').map((section) => <option key={section.id} value={section.id}>{section.grade}-{section.label}</option>)}
+                  </select>
+                </label>
+              ) : null}
+              <div className="mt-4 flex flex-wrap gap-2">
+                <button type="button" disabled={saving} onClick={() => void decideLinkRequest(row, true)} className="min-h-[44px] rounded-lg bg-blue-700 px-4 font-semibold text-white disabled:opacity-50">Approve</button>
+                <button type="button" disabled={saving} onClick={() => void decideLinkRequest(row, false)} className="min-h-[44px] rounded-lg border border-red-300 px-4 font-semibold text-red-700 disabled:opacity-50">Reject</button>
+              </div>
+            </article>
+          ))}
+        </section>
+      )}
     </div>
   )
 }

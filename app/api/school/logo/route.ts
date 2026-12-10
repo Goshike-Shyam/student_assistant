@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prismaClient'
 import { logSchoolAudit } from '@/lib/school-audit'
 import { requireSchool } from '@/lib/school-guard'
 import { invalidateSchoolBadgeCache } from '@/lib/cache/session-cache'
+import { invalidatePublicSchoolBrand } from '@/lib/school-brand-cache'
 
 const MAX_LOGO_BYTES = 512 * 1024
 
@@ -73,6 +74,11 @@ export async function POST(request: NextRequest) {
       data: { logoUrl },
     })
     await invalidateSchoolBadgeCache(guarded.context.schoolId)
+    const updatedSchool = await prisma.school.findUnique({
+      where: { id: guarded.context.schoolId },
+      select: { schoolCode: true },
+    })
+    if (updatedSchool) await invalidatePublicSchoolBrand(updatedSchool.schoolCode)
     logSchoolAudit({
       actorType: 'SCHOOL_ADMIN',
       actorId: guarded.context.adminId.toString(),
@@ -92,7 +98,7 @@ export async function DELETE(request: NextRequest) {
   if (!guarded.ok) return guarded.response
   const school = await prisma.school.findUnique({
     where: { id: guarded.context.schoolId },
-    select: { logoUrl: true },
+    select: { logoUrl: true, schoolCode: true },
   })
   if (!school) return NextResponse.json({ error: 'School not found' }, { status: 404 })
 
@@ -101,6 +107,7 @@ export async function DELETE(request: NextRequest) {
     data: { logoUrl: null },
   })
   await invalidateSchoolBadgeCache(guarded.context.schoolId)
+  await invalidatePublicSchoolBrand(school.schoolCode)
 
   const storageUrl = process.env.SUPABASE_URL?.replace(/\/+$/, '')
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY

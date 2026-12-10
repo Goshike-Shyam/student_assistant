@@ -67,6 +67,7 @@ export function verifyStudentSession(
       role: "STUDENT",
       board: payload.board,
       exp: payload.exp,
+      ...(typeof payload.iat === "number" ? { iat: payload.iat } : {}),
       trialEndsAt: payload.trialEndsAt,
       subscriptionStatus: payload.subscriptionStatus,
     };

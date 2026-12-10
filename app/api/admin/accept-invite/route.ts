@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prismaClient'
-import { hashToken, validatePasswordStrength, hashPassword } from '@/lib/admin-auth'
+import { encodeAdminSession, hashToken, validatePasswordStrength, hashPassword } from '@/lib/admin-auth'
+import { getDailySessionExpiresAt } from '@/lib/session-config'
 
 async function validateInviteToken(token: string) {
   const tokenHash = hashToken(token)
@@ -128,11 +129,13 @@ export async function POST(request: NextRequest) {
     console.log(`[Admin Invite] Accepted invite for ${admin.email} (id: ${admin.id})`)
 
     // Create session cookie for auto-login
-    const sessionData = JSON.stringify({
+    const sessionData = encodeAdminSession({
       adminId: admin.id.toString(),
       role: admin.role,
       name: admin.name,
       email: admin.email,
+      iat: Math.floor(Date.now() / 1000),
+      exp: getDailySessionExpiresAt(),
     })
 
     const response = NextResponse.json(

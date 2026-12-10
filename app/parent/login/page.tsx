@@ -4,8 +4,11 @@ import { BookOpen } from 'lucide-react'
 import { useState } from 'react'
 import { PasswordInput } from '@/components/shared/PasswordInput'
 import { InlineSpinner } from '@/components/shared/loaders'
+import { useSearchParams } from 'next/navigation'
 
 export default function ParentLoginPage() {
+  const searchParams = useSearchParams()
+  const reason = searchParams.get('reason')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
@@ -50,6 +53,14 @@ export default function ParentLoginPage() {
 
         <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-xl border border-gray-100 dark:border-slate-700 p-8">
           <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-6">Sign in to your account</h2>
+
+          {reason === 'signed_out' || reason === 'password_changed' ? (
+            <p role="status" className="mb-5 rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800 dark:border-blue-900 dark:bg-blue-950 dark:text-blue-200">
+              {reason === 'signed_out'
+                ? 'You were signed out on all devices. Please sign in again.'
+                : 'Your password was updated. Please sign in again.'}
+            </p>
+          ) : null}
 
           {error && (
             <div role="alert" className="mb-5 p-3 rounded-xl bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-800 text-sm text-red-700 dark:text-red-300">

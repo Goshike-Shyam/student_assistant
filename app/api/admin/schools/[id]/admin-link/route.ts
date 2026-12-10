@@ -4,6 +4,9 @@ import { prisma } from '@/lib/prismaClient'
 import { SETUP_LINK_DAYS } from '@/lib/school-config'
 import { logSchoolAudit } from '@/lib/school-audit'
 import { parsePositiveId, requirePlatformAdmin } from '@/lib/admin-school-api'
+import { getAppUrl } from '@/lib/app-url'
+import { renderSchoolEmail } from '@/lib/emails/templates'
+import { sendSchoolEmail } from '@/lib/emails/send'
 
 type RouteContext = { params: Promise<{ id: string }> }
 
@@ -29,7 +32,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
     const schoolAdmin = await prisma.schoolAdmin.findFirst({
       where: { schoolId, ...(adminId ? { id: adminId } : {}) },
       orderBy: { createdAt: 'asc' },
-      select: { id: true, name: true, email: true, school: { select: { name: true } } },
+      select: { id: true, name: true, email: true, school: { select: { name: true, schoolCode: true } } },
     })
     if (!schoolAdmin) return NextResponse.json({ error: 'School admin not found' }, { status: 404 })
 
@@ -52,6 +55,21 @@ export async function POST(request: NextRequest, context: RouteContext) {
       schoolId,
       target: schoolAdmin.email,
       meta: { adminId: schoolAdmin.id.toString() },
+    })
+    const setupUrl = `${getAppUrl()}/school/setup/${token}`
+    const template = renderSchoolEmail({
+      type: 'SETUP_LINK',
+      schoolName: schoolAdmin.school.name,
+      message: `Use this one-time link to set up your school administrator account. It expires in ${SETUP_LINK_DAYS} days. Your school code is ${schoolAdmin.school.schoolCode}.`,
+      url: setupUrl,
+      linkText: 'Set up your school administrator account',
+    })
+    await sendSchoolEmail({
+      type: 'SETUP_LINK',
+      to: schoolAdmin.email,
+      schoolId,
+      dedupeKey: `SETUP_LINK:${schoolAdmin.id}:${tokenHash}`,
+      ...template,
     })
     return NextResponse.json({
       setupLink: `/school/setup/${token}`,

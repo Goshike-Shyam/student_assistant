@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getTeacherSession } from '@/lib/teacher-auth'
+import { deleteTeacherSession, getTeacherSession } from '@/lib/teacher-auth'
 import { prisma } from '@/lib/prismaClient'
 import { verifyProfileToken } from '@/lib/profile/verify-token'
 import { hashPassword } from '@/lib/admin-auth'
 import { invalidateTeacherCache } from '@/lib/cache/session-cache'
 import { decryptMobile, encryptMobile } from '@/lib/crypto/mobile'
+import { revokeSessions } from '@/lib/session-revocation'
 
 export async function GET() {
   const session = await getTeacherSession()
@@ -56,5 +57,13 @@ export async function PUT(req: NextRequest) {
   await prisma.teacher.update({ where: { id: BigInt(teacherId) }, data: updateData })
   invalidateTeacherCache(teacherId).catch(console.error)
 
+  if (newPassword) {
+    await revokeSessions('teacher', teacherId, {
+      actor: { type: 'SELF', id: teacherId },
+      reason: 'PASSWORD_CHANGED',
+    })
+    await deleteTeacherSession()
+    return NextResponse.json({ ok: true, signedOut: true })
+  }
   return NextResponse.json({ ok: true })
 }

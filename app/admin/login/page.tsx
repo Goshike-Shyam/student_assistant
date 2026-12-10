@@ -6,8 +6,11 @@ import Link from 'next/link'
 import { AppLogo } from '@/components/ui/app-logo'
 import { PasswordInput } from '@/components/shared/PasswordInput'
 import { InlineSpinner } from '@/components/shared/loaders'
+import { useSearchParams } from 'next/navigation'
 
 export default function AdminLogin() {
+  const searchParams = useSearchParams()
+  const reason = searchParams.get('reason')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
@@ -58,6 +61,13 @@ export default function AdminLogin() {
           </div>
 
           {/* Form */}
+          {reason === 'signed_out' || reason === 'password_changed' ? (
+            <p role="status" className="mb-4 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">
+              {reason === 'signed_out'
+                ? 'You were signed out on all devices. Please sign in again.'
+                : 'Your password was updated. Please sign in again.'}
+            </p>
+          ) : null}
           <form onSubmit={handleSubmit} className="space-y-5">
             {/* Email Field */}
             <div>

@@ -1,7 +1,8 @@
 import bcrypt from 'bcryptjs'
 import { NextRequest, NextResponse } from 'next/server'
-import { getParentSession } from '@/lib/parent-auth'
+import { deleteParentSession, getParentSession } from '@/lib/parent-auth'
 import { prisma } from '@/lib/prisma'
+import { revokeSessions } from '@/lib/session-revocation'
 
 export const dynamic = 'force-dynamic'
 
@@ -93,6 +94,14 @@ export async function POST(request: NextRequest) {
     data: updateData,
   })
 
+  if (updateData.password) {
+    await revokeSessions('user', parent.id, {
+      actor: { type: 'SELF', id: parent.id },
+      reason: 'PASSWORD_CHANGED',
+    })
+    await deleteParentSession()
+    return NextResponse.json({ ok: true, signedOut: true })
+  }
   return NextResponse.json({ ok: true })
 }
 

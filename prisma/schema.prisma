@@ -57,6 +57,7 @@ model User {
   trialEndsAt        DateTime?        @map("trial_ends_at")
   subscriptionStatus String           @default("TRIAL") @map("subscription_status") @db.VarChar(20)
   schoolId           BigInt?          @map("school_id") @db.BigInt
+  sessionsValidAfter DateTime?        @map("sessions_valid_after") @db.Timestamptz(6)
   schoolJoinedAt     DateTime?        @map("school_joined_at") @db.Timestamptz(6)
   admissionNo        String?          @map("admission_no") @db.VarChar(40)
   sectionId          BigInt?          @map("section_id") @db.BigInt
@@ -304,6 +305,7 @@ model Admin {
   passwordHash String    @map("password_hash") @db.VarChar(255)
   role         AdminRole @default(SUPPORT)
   isActive     Boolean   @default(true) @map("is_active")
+  sessionsValidAfter DateTime? @map("sessions_valid_after") @db.Timestamptz(6)
   invitedBy    BigInt?   @map("invited_by") @db.BigInt
   lastLogin    DateTime? @map("last_login")
   createdAt    DateTime  @default(now()) @map("created_at")
@@ -327,6 +329,7 @@ model School {
   createdVia String   @default("SALES") @map("created_via") @db.VarChar(10)
   openStudentJoin Boolean @default(false) @map("open_student_join")
   openTeacherJoin Boolean @default(false) @map("open_teacher_join")
+  loginBrandingEnabled Boolean @default(false) @map("login_branding_enabled")
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -344,6 +347,9 @@ model School {
   consents      SchoolConsent[]
   leads         SchoolLead[]
   flagReviews   SchoolFlagReview[]
+  rollovers     SchoolRollover[]
+  linkRequests  SchoolLinkRequest[]
+  emailLogs     SchoolEmailLog[]
 
   @@map("schools")
 }
@@ -368,6 +374,7 @@ model SchoolLicence {
 model SchoolAdmin {
   id              BigInt    @id @default(autoincrement()) @db.BigInt
   schoolId        BigInt    @map("school_id") @db.BigInt
+  sessionsValidAfter DateTime? @map("sessions_valid_after") @db.Timestamptz(6)
   name            String    @db.VarChar(100)
   email           String    @unique @db.VarChar(255)
   passwordHash    String?   @map("password_hash") @db.VarChar(255)
@@ -378,6 +385,7 @@ model SchoolAdmin {
 
   school         School         @relation(fields: [schoolId], references: [id], onDelete: Cascade)
   createdInvites SchoolInvite[] @relation("SchoolInviteCreator")
+  passwordResets SchoolAdminReset[]
 
   @@map("school_admins")
 }
@@ -462,6 +470,8 @@ model AcademicYear {
 
   school   School          @relation(fields: [schoolId], references: [id], onDelete: Cascade)
   sections SchoolSection[]
+  rolloversFrom SchoolRollover[] @relation("RolloverFromYear")
+  rolloversTo   SchoolRollover[] @relation("RolloverToYear")
 
   @@unique([schoolId, label])
   @@index([schoolId])
@@ -497,6 +507,8 @@ model SchoolSection {
   classes      SchoolClass[]
   students     User[]
   invites      SchoolInvite[]
+  rolloverItemsFrom SchoolRolloverItem[] @relation("RolloverFromSection")
+  rolloverItemsTo   SchoolRolloverItem[] @relation("RolloverToSection")
 
   @@unique([academicYearId, grade, label])
   @@index([schoolId])
@@ -588,6 +600,107 @@ model SchoolAuditLog {
   school School? @relation(fields: [schoolId], references: [id], onDelete: SetNull)
 
   @@map("school_audit_log")
+}
+
+model SchoolRollover {
+  id         BigInt    @id @default(autoincrement()) @db.BigInt
+  schoolId   BigInt    @map("school_id") @db.BigInt
+  fromYearId BigInt    @map("from_year_id") @db.BigInt
+  toYearId   BigInt    @map("to_year_id") @db.BigInt
+  status     String    @default("DRAFT") @db.VarChar(10)
+  options    Json      @default("{}") @db.JsonB
+  planHash   String    @map("plan_hash") @db.VarChar(64)
+  counts     Json?     @db.JsonB
+  actorType  String    @map("actor_type") @db.VarChar(15)
+  actorId    String    @map("actor_id") @db.VarChar(40)
+  startedAt  DateTime? @map("started_at") @db.Timestamptz(6)
+  finishedAt DateTime? @map("finished_at") @db.Timestamptz(6)
+  error      String?   @db.VarChar(300)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  school   School       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  fromYear AcademicYear @relation("RolloverFromYear", fields: [fromYearId], references: [id])
+  toYear   AcademicYear @relation("RolloverToYear", fields: [toYearId], references: [id])
+  items    SchoolRolloverItem[]
+
+  @@index([schoolId])
+  @@map("school_rollovers")
+}
+
+model SchoolRolloverItem {
+  id            BigInt   @id @default(autoincrement()) @db.BigInt
+  rolloverId    BigInt   @map("rollover_id") @db.BigInt
+  userId        String   @map("user_id") @db.Text
+  fromSectionId BigInt   @map("from_section_id") @db.BigInt
+  toSectionId   BigInt?  @map("to_section_id") @db.BigInt
+  action        String   @db.VarChar(8)
+  status        String   @default("PENDING") @db.VarChar(8)
+  error         String?  @db.VarChar(300)
+
+  rollover    SchoolRollover @relation(fields: [rolloverId], references: [id], onDelete: Cascade)
+  fromSection SchoolSection @relation("RolloverFromSection", fields: [fromSectionId], references: [id])
+  toSection   SchoolSection? @relation("RolloverToSection", fields: [toSectionId], references: [id])
+
+  @@unique([rolloverId, userId])
+  @@index([rolloverId, status])
+  @@map("school_rollover_items")
+}
+
+model SchoolLinkRequest {
+  id                BigInt    @id @default(autoincrement()) @db.BigInt
+  userType          String    @map("user_type") @db.VarChar(8)
+  userId            String    @map("user_id") @db.VarChar(40)
+  schoolId          BigInt    @map("school_id") @db.BigInt
+  admissionNo       String?   @map("admission_no") @db.VarChar(40)
+  sectionId         BigInt?   @map("section_id") @db.BigInt
+  status            String    @db.VarChar(16)
+  hasPaidPlan       Boolean   @default(false) @map("has_paid_plan")
+  planSnapshot      Json      @default("{}") @map("plan_snapshot") @db.JsonB
+  initiatedBy       String    @map("initiated_by") @db.VarChar(12)
+  schoolDecidedBy   BigInt?   @map("school_decided_by") @db.BigInt
+  schoolDecidedAt   DateTime? @map("school_decided_at") @db.Timestamptz(6)
+  schoolNote        String?   @map("school_note") @db.VarChar(300)
+  platformDecidedBy BigInt?   @map("platform_decided_by") @db.BigInt
+  platformDecidedAt DateTime? @map("platform_decided_at") @db.Timestamptz(6)
+  decisionMode      String?   @map("decision_mode") @db.VarChar(16)
+  platformNote      String?   @map("platform_note") @db.VarChar(300)
+  error             String?   @db.VarChar(300)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId, status])
+  @@map("school_link_requests")
+}
+
+model SchoolEmailLog {
+  id        BigInt   @id @default(autoincrement()) @db.BigInt
+  schoolId  BigInt?  @map("school_id") @db.BigInt
+  type      String   @db.VarChar(30)
+  toEmail   String   @map("to_email") @db.VarChar(255)
+  dedupeKey String   @unique @map("dedupe_key") @db.VarChar(120)
+  status    String   @db.VarChar(8)
+  error     String?  @db.VarChar(300)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  school School? @relation(fields: [schoolId], references: [id], onDelete: SetNull)
+
+  @@map("school_email_log")
+}
+
+model SchoolAdminReset {
+  id        BigInt    @id @default(autoincrement()) @db.BigInt
+  adminId   BigInt    @map("admin_id") @db.BigInt
+  tokenHash String    @unique @map("token_hash") @db.VarChar(64)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  admin SchoolAdmin @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@index([adminId, createdAt])
+  @@map("school_admin_resets")
 }
 
 model AdminInvite {
@@ -708,6 +821,7 @@ model Teacher {
   schoolName         String    @map("school_name") @db.VarChar(255)
   mobile             String?   @db.VarChar(512)
   isActive           Boolean   @default(true) @map("is_active")
+  sessionsValidAfter DateTime? @map("sessions_valid_after") @db.Timestamptz(6)
   emailVerified      Boolean   @default(false) @map("email_verified")
   trialEndsAt        DateTime? @map("trial_ends_at")
   subscriptionStatus String    @default("TRIAL") @map("subscription_status") @db.VarChar(20)
@@ -735,6 +849,7 @@ model TeacherClass {
   board        String   @db.VarChar(20)
   academicYear String   @default("2024-25") @map("academic_year") @db.VarChar(20)
   createdAt    DateTime @default(now()) @map("created_at")
+  archivedAt   DateTime? @map("archived_at") @db.Timestamptz(6)
 
   teacher       Teacher               @relation(fields: [teacherId], references: [id], onDelete: Cascade)
   subjects      TeacherClassSubject[]
@@ -744,6 +859,7 @@ model TeacherClass {
   schoolClasses SchoolClass[]
 
   @@index([teacherId], name: "idx_tc_teacher")
+  @@index([teacherId, archivedAt], name: "idx_teacher_classes_teacher_archived")
   @@map("teacher_classes")
 }
 

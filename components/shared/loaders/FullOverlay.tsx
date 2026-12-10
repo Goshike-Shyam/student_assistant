@@ -15,6 +15,7 @@ interface FullOverlayProps {
   message: string
   subMessage?: string
   accentColor?: keyof typeof ACCENT
+  progress?: number
 }
 
 export function FullOverlay({
@@ -22,9 +23,11 @@ export function FullOverlay({
   message,
   subMessage,
   accentColor = 'blue',
+  progress,
 }: FullOverlayProps) {
   const ref = useRef<HTMLDivElement>(null)
   const ac = ACCENT[accentColor]
+  const boundedProgress = progress === undefined ? undefined : Math.max(0, Math.min(100, progress))
 
   useEffect(() => {
     if (visible && ref.current) {
@@ -106,6 +109,18 @@ export function FullOverlay({
             {subMessage}
           </p>
         )}
+        {boundedProgress !== undefined ? (
+          <div
+            role="progressbar"
+            aria-label="Rollover progress"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(boundedProgress)}
+            style={{ marginTop: 16, height: 8, overflow: 'hidden', borderRadius: 999, background: ac.bg }}
+          >
+            <div style={{ width: `${boundedProgress}%`, height: '100%', background: ac.ring, transition: 'width 200ms ease' }} />
+          </div>
+        ) : null}
 
         <div
           aria-hidden="true"

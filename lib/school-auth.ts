@@ -1,11 +1,13 @@
 import { SignJWT, jwtVerify } from 'jose'
 import { cookies } from 'next/headers'
 import { COOKIE_NAMES, getDailySessionExpiry, getDailySessionMaxAge } from '@/lib/session-config'
+import { isSessionRevoked } from '@/lib/session-revocation'
 
 export interface SchoolSessionPayload {
   sub: string
   schoolId: string
   role: 'school_admin'
+  iat?: number
 }
 
 function getSecret(): Uint8Array {
@@ -60,7 +62,13 @@ export async function getSchoolSession(): Promise<SchoolSessionPayload | null> {
     ) {
       return null
     }
-    return { sub: payload.sub, schoolId: payload.schoolId, role: 'school_admin' }
+    if (await isSessionRevoked('school_admin', payload.sub, payload.iat)) return null
+    return {
+      sub: payload.sub,
+      schoolId: payload.schoolId,
+      role: 'school_admin',
+      ...(typeof payload.iat === 'number' ? { iat: payload.iat } : {}),
+    }
   } catch {
     return null
   }

@@ -41,6 +41,13 @@ export function schoolJoinErrorResponse(error: unknown): NextResponse {
     }, { status: 409 })
   }
 
+  if (error.code === 'ROLLOVER_IN_PROGRESS') {
+    return NextResponse.json({
+      code: error.code,
+      message: 'Your school is updating its academic year. Please try again later.',
+    }, { status: 409 })
+  }
+
   if (error.code === 'ADMISSION_TAKEN') {
     return NextResponse.json({
       error: 'This admission number is already registered. Ask your school administrator to reset your password.',

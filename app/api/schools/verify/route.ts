@@ -5,6 +5,8 @@ import { getClientIp, checkSchoolVerifyRateLimit } from '@/lib/rate-limit'
 import { createSchoolFromSignup } from '@/lib/school-onboarding'
 import { createSchoolSession } from '@/lib/school-auth'
 import { sendSchoolEmail } from '@/lib/email'
+import { renderSchoolEmail } from '@/lib/emails/templates'
+import { sendSchoolEmail as sendLoggedSchoolEmail } from '@/lib/emails/send'
 
 const INVALID_LINK = 'This confirmation link is invalid or has expired.'
 
@@ -44,6 +46,26 @@ export async function POST(request: NextRequest) {
 
     const { schoolId, adminId } = await createSchoolFromSignup(signup, getClientIp(request))
     await createSchoolSession(adminId, schoolId)
+    const [school, admin] = await Promise.all([
+      prisma.school.findUnique({ where: { id: schoolId }, select: { name: true, schoolCode: true } }),
+      prisma.schoolAdmin.findUnique({ where: { id: adminId }, select: { email: true } }),
+    ])
+    if (school && admin) {
+      const template = renderSchoolEmail({
+        type: 'SCHOOL_WELCOME',
+        schoolName: school.name,
+        message: `Welcome to Student Assistant. Your school code is ${school.schoolCode}. Use the school portal setup page to configure academic years, subjects, sections, and classes.`,
+        url: `${process.env.NEXT_PUBLIC_APP_URL ?? ''}/school/setup`,
+        linkText: 'Open school setup',
+      })
+      await sendLoggedSchoolEmail({
+        type: 'SCHOOL_WELCOME',
+        to: admin.email,
+        schoolId,
+        dedupeKey: `SCHOOL_WELCOME:${schoolId}:${adminId}`,
+        ...template,
+      })
+    }
 
     if (process.env.SALES_NOTIFY_EMAIL) {
       try {

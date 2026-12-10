@@ -7,12 +7,14 @@ import { useState } from 'react'
 const LINKS = [
   { href: '/school/dashboard', label: 'Dashboard' },
   { href: '/school/setup', label: 'Setup' },
+  { href: '/school/setup/year-end', label: 'Year-end' },
   { href: '/school/teachers', label: 'Teachers' },
   { href: '/school/students', label: 'Students' },
   { href: '/school/invites', label: 'Invites' },
   { href: '/school/reports', label: 'Reports' },
   { href: '/school/safety', label: 'Safety' },
   { href: '/school/branding', label: 'Branding' },
+  { href: '/school/account', label: 'Account' },
 ]
 
 function navClass(active: boolean) {

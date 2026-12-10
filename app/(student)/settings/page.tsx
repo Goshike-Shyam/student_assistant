@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
+import { InlineSpinner } from '@/components/shared/loaders'
 import { CheckCircle } from 'lucide-react'
 import { toast } from 'sonner'
 import { AvatarBuilder, DEFAULT_AVATAR, type AvatarConfig } from '@/components/gamification/AvatarBuilder'
@@ -10,6 +11,7 @@ import { SubjectSelector } from '@/components/shared/SubjectSelector'
 import { COMIC_THEMES, DASHBOARD_THEMES, GAMIFICATION_ENABLED } from '@/lib/gamification/config'
 import type { ComicThemeId } from '@/lib/gamification/config'
 import { SUPPORTED_LANGUAGES } from '@/lib/ai-prompt-builder'
+import { MySchoolCard } from '@/components/school/MySchoolCard'
 
 interface Prefs {
   dashboardTheme: string
@@ -126,6 +128,27 @@ export default function StudentSettingsPage() {
   const [isLinked, setIsLinked] = useState(false)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState<Record<string, boolean>>({})
+  const [sessionBusy, setSessionBusy] = useState(false)
+  const [sessionError, setSessionError] = useState('')
+
+  const signOutEverywhere = async () => {
+    if (!window.confirm('Sign out of this account on all devices?')) return
+    setSessionBusy(true)
+    setSessionError('')
+    try {
+      const response = await fetch('/api/student/sessions/revoke', { method: 'POST' })
+      const data = await response.json()
+      if (data.signedOut) {
+        window.location.replace('/login?reason=signed_out')
+        return
+      }
+      throw new Error(data.error ?? 'Could not sign out on all devices.')
+    } catch (error) {
+      setSessionError(error instanceof Error ? error.message : 'Could not sign out on all devices.')
+    } finally {
+      setSessionBusy(false)
+    }
+  }
 
   useEffect(() => {
     const uid = localStorage.getItem('userId')
@@ -203,6 +226,15 @@ export default function StudentSettingsPage() {
         <section className="rounded-2xl border border-slate-200 bg-white/95 p-6 shadow-sm">
           <h1 className="text-3xl font-bold text-slate-900">Student Settings</h1>
           <p className="mt-2 text-sm text-slate-600">Personalize your avatar and dashboard while controlling gamification participation.</p>
+        </section>
+
+        <section className="rounded-2xl border border-slate-200 bg-white/95 p-6 shadow-sm" aria-labelledby="student-sessions-heading">
+          <h2 id="student-sessions-heading" className="text-lg font-semibold text-slate-900">Sessions</h2>
+          <p className="mt-1 text-sm text-slate-600">Sign out of this account on every device.</p>
+          {sessionError ? <p role="alert" className="mt-3 text-sm text-red-700">{sessionError}</p> : null}
+          <div className="mt-4" aria-live="polite">
+            <InlineSpinner loading={sessionBusy} label="Sign out of all devices" loadingLabel="Signing out..." onClick={() => void signOutEverywhere()} className="bg-red-700 text-white hover:bg-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500" />
+          </div>
         </section>
 
         {identity ? (
@@ -433,6 +465,7 @@ export default function StudentSettingsPage() {
           </section>
         )}
 
+        {identity ? <MySchoolCard email={identity.email} /> : null}
         <LinkParentSection isLinked={isLinked} onLinked={() => setIsLinked(true)} />
       </div>
     </main>

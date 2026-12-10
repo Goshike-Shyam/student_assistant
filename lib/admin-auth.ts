@@ -3,16 +3,12 @@ import bcryptjs from 'bcryptjs'
 import { cookies } from 'next/headers'
 import { prisma } from '@/lib/prismaClient'
 import { getDailySessionExpiresAt, getDailySessionMaxAge } from '@/lib/session-config'
+import { isSessionRevoked } from '@/lib/session-revocation'
+import { decodeAdminSession, encodeAdminSession, type AdminSessionPayload } from '@/lib/admin-session-token'
 
 const ADMIN_COOKIE_NAME = 'sa-admin-session'
 
-export interface AdminSessionPayload {
-  adminId: string
-  role: string
-  name: string
-  email: string
-  exp: number
-}
+export { encodeAdminSession, type AdminSessionPayload } from '@/lib/admin-session-token'
 
 /**
  * Read admin session strictly from sa-admin-session cookie.
@@ -24,7 +20,8 @@ export async function getAdminSession(): Promise<AdminSessionPayload | null> {
   if (!token) return null
 
   try {
-    const parsed = JSON.parse(token) as Partial<AdminSessionPayload>
+    const parsed = decodeAdminSession(token)
+    if (!parsed) return null
     if (!parsed.adminId || !parsed.role || !parsed.name || !parsed.email || !parsed.exp) return null
     if (parsed.exp < Math.floor(Date.now() / 1000)) return null
     let adminIdBigInt: bigint
@@ -48,6 +45,7 @@ export async function getAdminSession(): Promise<AdminSessionPayload | null> {
     if (!admin || !admin.isActive) return null
 
     if (admin.role !== parsed.role || admin.email !== parsed.email) return null
+    if (await isSessionRevoked('admin', admin.id.toString(), parsed.iat)) return null
 
     return {
       adminId: admin.id.toString(),
@@ -55,6 +53,7 @@ export async function getAdminSession(): Promise<AdminSessionPayload | null> {
       name: admin.name,
       email: admin.email,
       exp: parsed.exp,
+      iat: parsed.iat,
     }
   } catch {
     return null
@@ -68,12 +67,13 @@ export async function createAdminSession(admin: {
   email: string
 }): Promise<void> {
   const jar = await cookies()
-  const sessionData = JSON.stringify({
+  const sessionData = encodeAdminSession({
     adminId: admin.id.toString(),
     role: admin.role,
     name: admin.name,
     email: admin.email,
     exp: getDailySessionExpiresAt(),
+    iat: Math.floor(Date.now() / 1000),
   })
 
   jar.set(ADMIN_COOKIE_NAME, sessionData, {
@@ -83,6 +83,11 @@ export async function createAdminSession(admin: {
     maxAge: getDailySessionMaxAge(),
     path: '/',
   })
+}
+
+export async function clearAdminSession(): Promise<void> {
+  const jar = await cookies()
+  jar.delete(ADMIN_COOKIE_NAME)
 }
 
 /**

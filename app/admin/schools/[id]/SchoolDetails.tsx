@@ -56,6 +56,8 @@ export function SchoolDetails({ schoolId }: { schoolId: string }) {
   const [message, setMessage] = useState('')
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [renewSeatCap, setRenewSeatCap] = useState('')
+  const [revokeAdminId, setRevokeAdminId] = useState<string | null>(null)
 
   async function load() {
     setLoading(true)
@@ -161,6 +163,57 @@ export function SchoolDetails({ schoolId }: { schoolId: string }) {
     }
   }
 
+  async function renewLicence() {
+    if (!window.confirm('Renew this school licence for 12 months?')) return
+    setError('')
+    setMessage('')
+    setSaving(true)
+    try {
+      const response = await fetch(`/api/admin/schools/${schoolId}/renew`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(renewSeatCap ? { maxStudents: Number(renewSeatCap) } : {}),
+      })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error ?? 'Could not renew school licence.')
+      setRenewSeatCap('')
+      setMessage(`Licence renewed through ${dateValue(result.endsAt)}.`)
+      await load()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not renew school licence.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function revokeAdminSessions(admin: AdminItem) {
+    const reason = window.prompt(`Why are you signing out ${admin.name} everywhere?`)
+    if (reason === null) return
+    if (!reason.trim() || reason.trim().length > 200) {
+      setError('Enter a reason of 1 to 200 characters.')
+      return
+    }
+    if (!window.confirm(`Sign out ${admin.name} on all devices?`)) return
+    setError('')
+    setMessage('')
+    setRevokeAdminId(admin.id)
+    try {
+      const response = await fetch(`/api/admin/accounts/school_admin/${encodeURIComponent(admin.id)}/revoke-sessions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason: reason.trim() }),
+      })
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error ?? 'Could not revoke sessions.')
+      setMessage(`${admin.name} has been signed out on all devices.`)
+      await load()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not revoke sessions.')
+    } finally {
+      setRevokeAdminId(null)
+    }
+  }
+
   if (loading && !school) return <div className="p-6"><SkeletonBlock variant="card" count={3} /></div>
   if (!school) return <p role="alert" className="m-6 text-red-700">{error || 'School not found'}</p>
 
@@ -209,11 +262,28 @@ export function SchoolDetails({ schoolId }: { schoolId: string }) {
         </form>
 
         <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
+          <h2 className="text-lg font-semibold">Renew licence</h2>
+          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Renew for 12 months from the later of today or the current licence end date.</p>
+          <div className="mt-4 flex flex-wrap items-end gap-3">
+            <div>
+              <label htmlFor="renew-seat-cap" className="mb-1 block text-sm font-medium">New maximum students (optional)</label>
+              <input id="renew-seat-cap" type="number" min={1} value={renewSeatCap} onChange={(event) => setRenewSeatCap(event.target.value)} placeholder={String(school.licence?.maxStudents ?? DEFAULT_TRIAL_SEAT_CAP)} className="min-h-[44px] rounded-lg border border-slate-300 px-3 dark:border-slate-700 dark:bg-slate-800" />
+            </div>
+            <button type="button" disabled={saving} onClick={() => void renewLicence()} className="min-h-[44px] rounded-lg bg-blue-700 px-4 font-semibold text-white hover:bg-blue-800 disabled:opacity-50">Renew licence</button>
+          </div>
+        </section>
+
+        <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
           <h2 className="text-lg font-semibold">School admins</h2>
           <ul className="mt-4 divide-y divide-slate-200 dark:divide-slate-800">
             {school.admins.map((admin) => <li key={admin.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
               <div><p className="font-medium">{admin.name}</p><p className="text-sm text-slate-600 dark:text-slate-300">{admin.email}</p><p className="text-xs text-slate-500">{admin.passwordSetAt ? 'Password set' : 'Setup pending'}</p></div>
-              <button type="button" onClick={() => void newSetupLink(admin.id)} className="min-h-[44px] rounded-lg border border-slate-300 px-4 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-slate-700">New setup link</button>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => void newSetupLink(admin.id)} className="min-h-[44px] rounded-lg border border-slate-300 px-4 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-slate-700">Email setup link</button>
+                <button type="button" disabled={revokeAdminId !== null} onClick={() => void revokeAdminSessions(admin)} aria-label={`Sign out ${admin.name} everywhere`} className="min-h-[44px] rounded-lg border border-red-300 px-4 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500">
+                  {revokeAdminId === admin.id ? 'Signing out...' : 'Sign out everywhere'}
+                </button>
+              </div>
             </li>)}
           </ul>
           {setupLink ? <div className="mt-4 space-y-3 rounded-xl border border-blue-200 bg-blue-50 p-4 dark:border-blue-900 dark:bg-blue-950/30"><p className="text-sm font-semibold">Send this new setup link to the school admin. The previous link is invalid.</p><div className="flex flex-wrap gap-2"><input aria-label="One-time setup link" readOnly value={setupLink} className="min-h-[44px] min-w-0 flex-1 rounded-lg border border-blue-200 bg-white px-3 text-sm dark:bg-slate-900" /><button type="button" onClick={() => void copySetupLink()} className="min-h-[44px] rounded-lg bg-blue-700 px-4 font-medium text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">Copy</button></div></div> : null}

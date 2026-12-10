@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prismaClient'
 import { logSchoolAudit } from '@/lib/school-audit'
 import { normaliseAdmissionNo } from '@/lib/school-student-id'
-import { requireSchool } from '@/lib/school-guard'
+import { assertNoRollover, requireSchool } from '@/lib/school-guard'
 import { schoolApiError } from '@/lib/school-api'
 import { applyStudentToSection, removeStudentFromSchool } from '@/lib/school-sync'
 
@@ -50,6 +50,8 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
 export async function PATCH(request: NextRequest, { params }: RouteContext) {
   const guarded = await requireSchool(request)
   if (!guarded.ok) return guarded.response
+  const rolloverResponse = await assertNoRollover(guarded.context.schoolId)
+  if (rolloverResponse) return rolloverResponse
   const { id } = await params
   if (!/^[0-9a-f-]{36}$/i.test(id)) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   const body = await readBody(request)
@@ -115,6 +117,8 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
 export async function DELETE(request: NextRequest, { params }: RouteContext) {
   const guarded = await requireSchool(request)
   if (!guarded.ok) return guarded.response
+  const rolloverResponse = await assertNoRollover(guarded.context.schoolId)
+  if (rolloverResponse) return rolloverResponse
   const { id } = await params
   if (!/^[0-9a-f-]{36}$/i.test(id)) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   try {

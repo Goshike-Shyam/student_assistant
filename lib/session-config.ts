@@ -28,6 +28,7 @@ export interface StudentSessionPayload {
   role: 'STUDENT'
   board: string
   exp: number
+  iat?: number
   trialEndsAt?: string | null
   subscriptionStatus?: string | null
 }

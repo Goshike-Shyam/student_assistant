@@ -1,6 +1,7 @@
 import crypto from 'crypto'
 import { cookies } from 'next/headers'
 import { getDailySessionExpiresAt, getDailySessionMaxAge } from '@/lib/session-config'
+import { isSessionRevoked } from '@/lib/session-revocation'
 
 const COOKIE_NAME = 'sa-parent-session'
 export interface ParentSessionPayload {
@@ -8,6 +9,7 @@ export interface ParentSessionPayload {
   name: string
   email: string
   exp: number
+  iat?: number
   trialEndsAt?: string | null
   subscriptionStatus?: string
 }
@@ -60,7 +62,9 @@ export async function getParentSession(): Promise<ParentSessionPayload | null> {
   const jar = await cookies()
   const token = jar.get(COOKIE_NAME)?.value
   if (!token) return null
-  return verifyToken(token)
+  const payload = verifyToken(token)
+  if (!payload || await isSessionRevoked('user', payload.parentId, payload.iat)) return null
+  return payload
 }
 
 export async function createParentSession(parent: {
@@ -76,6 +80,7 @@ export async function createParentSession(parent: {
     name: parent.name,
     email: parent.email,
     exp,
+    iat: Math.floor(Date.now() / 1000),
     trialEndsAt: parent.trialEndsAt ? new Date(parent.trialEndsAt).toISOString() : null,
     subscriptionStatus: parent.subscriptionStatus ?? 'TRIAL',
   })
