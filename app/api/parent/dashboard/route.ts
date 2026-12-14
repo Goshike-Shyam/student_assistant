@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getParentSession } from '@/lib/parent-auth'
 import { prisma } from '@/lib/prisma'
+import { getLinkedChildrenForParent } from '@/lib/parent-children'
 
 export async function GET() {
   const session = await getParentSession()
@@ -10,32 +11,14 @@ export async function GET() {
 
   const parentUser = await prisma.user.findUnique({
     where: { id: session.parentId },
-    select: { id: true, name: true, email: true, familyCode: true },
+    select: { id: true, name: true, email: true, familyCode: true, familyCodeActive: true },
   })
 
   if (!parentUser) {
     return NextResponse.json({ error: 'Parent not found' }, { status: 404 })
   }
 
-  const children = await prisma.user.findMany({
-    where: {
-      role: 'STUDENT',
-      parentEmail: parentUser.email,
-    },
-    select: {
-      id: true,
-      name: true,
-      grade: true,
-      curriculum: true,
-      parentEmail: true,
-      createdAt: true,
-      childSubjects: {
-        select: { subjectName: true },
-        orderBy: { subjectName: 'asc' },
-      },
-    },
-    orderBy: { name: 'asc' },
-  })
+  const children = await getLinkedChildrenForParent(parentUser)
 
   const monthStart = new Date()
   monthStart.setDate(1)
@@ -62,7 +45,6 @@ export async function GET() {
         by: ['studentId'],
         where: {
           studentId: { in: childIds },
-          createdAt: { gte: monthStart },
         },
         _count: { _all: true },
       })
@@ -73,7 +55,10 @@ export async function GET() {
         by: ['studentId'],
         where: {
           studentId: { in: childIds },
-          isFlagged: true,
+          OR: [
+            { isFlagged: true },
+            { flagReason: { not: null } },
+          ],
         },
         _count: { _all: true },
       })

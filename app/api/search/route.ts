@@ -6,6 +6,9 @@ import { prisma } from '@/lib/prismaClient'
 import { callGeminiWithRetry } from '@/lib/ai-with-retry'
 import { getStudentSession } from '@/lib/student-session'
 import { authorizeStudentResource } from '@/lib/student-resource-auth'
+import { checkStudentQuerySafety } from '@/lib/safety-guard'
+import { sendEmail } from '@/lib/email'
+import { createNotification } from '@/lib/notifications'
 
 export const dynamic = 'force-dynamic'
 
@@ -53,15 +56,104 @@ export async function POST(request: NextRequest) {
     const studentSession = await getStudentSession()
     const requestedStudentId =
       typeof body.studentId === 'string' ? body.studentId.trim() : ''
-    const studentId = requestedStudentId || studentSession?.userId
+    const studentId = studentSession?.userId || requestedStudentId
     if (!studentId) {
       return NextResponse.json({ error: 'studentId is required' }, { status: 400 })
     }
 
     const access = await authorizeStudentResource(studentId)
     if (!access.authorized) return access.response
-
     const subject = typeof body.subject === 'string' ? body.subject : ''
+
+    const student = await prisma.user.findUnique({
+      where: { id: studentId },
+      select: {
+        id: true,
+        name: true,
+        grade: true,
+        curriculum: true,
+        parentEmail: true,
+      },
+    })
+    if (!student) {
+      return NextResponse.json({ error: 'User not found' }, { status: 404 })
+    }
+
+    const safety = await checkStudentQuerySafety(
+      query,
+      student.grade,
+      student.curriculum,
+    )
+    if (safety.blocked) {
+      const savedQuery = await prisma.searchQuery.create({
+        data: {
+          studentId,
+          query,
+          subject: subject || null,
+          voiceInput: body.voiceInput === true,
+          isFlagged: true,
+          flagReason: `${safety.category}: ${safety.reason}`.slice(0, 200),
+        },
+      })
+
+      if (student.parentEmail?.trim()) {
+        const parentEmail = student.parentEmail.trim()
+        const parent = await prisma.user.findFirst({
+          where: {
+            role: 'PARENT',
+            email: {
+              equals: parentEmail,
+              mode: 'insensitive',
+            },
+          },
+          select: { id: true },
+        })
+
+        if (parent) {
+          await createNotification({
+            userId: parent.id,
+            userRole: 'PARENT',
+            priority: 'high',
+            category: 'system',
+            title: 'Safety Alert: Restricted Query Blocked',
+            body: `${student.name} (Grade ${student.grade ?? 'N/A'}) submitted a flagged query: "${query}"`,
+            href: '/parent/warnings',
+          })
+        }
+
+        const timestamp = new Date().toISOString()
+        try {
+          await sendEmail({
+            to: parentEmail,
+            subject: `Safety alert for ${student.name}`,
+            html: `
+              <div style="font-family:sans-serif;max-width:520px;margin:0 auto">
+                <h2 style="color:#b91c1c">Safety Alert: Restricted Query Blocked</h2>
+                <p><strong>Student:</strong> ${student.name}</p>
+                <p><strong>Timestamp:</strong> ${timestamp}</p>
+                <p><strong>Query:</strong> ${query.replace(/[&<>]/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[char] ?? char)}</p>
+                <p><strong>Flag reason:</strong> ${safety.category}: ${safety.reason}</p>
+              </div>`,
+          })
+        } catch (emailError) {
+          console.error('[POST /api/search] Parent safety email failed:', emailError)
+        }
+      }
+
+      console.warn('[POST /api/search] Blocked flagged query:', {
+        queryId: savedQuery.id,
+        studentId: savedQuery.studentId,
+        isFlagged: savedQuery.isFlagged,
+        flagReason: savedQuery.flagReason,
+        category: safety.category,
+      })
+      return NextResponse.json({
+        blocked: true,
+        warning: 'This question violates academic safety guidelines or is outside your grade curriculum. Your parent/guardian has been notified.',
+        reason: safety.reason,
+      }, { status: 422 })
+    }
+
     const board = access.student.curriculum || 'CBSE'
     const grade = access.student.grade ? String(access.student.grade) : '9'
     const prompt = `

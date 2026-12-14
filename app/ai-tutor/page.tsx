@@ -74,6 +74,7 @@ export default function AiTutorPage() {
   const [confidence, setConfidence] = useState<number | null>(null)
   const [flashcards, setFlashcards] = useState<Array<{ front: string; back: string }>>([])
   const [sources, setSources] = useState<string[]>([])
+  const [safetyWarning, setSafetyWarning] = useState<string | null>(null)
   const [relatedResources, setRelatedResources] = useState<Array<{ label: string; type: 'practice' | 'topic' | 'quiz' }>>([])
 
   useEffect(() => {
@@ -132,6 +133,7 @@ export default function AiTutorPage() {
     setConfidence(null)
     setFlashcards([])
     setSources([])
+    setSafetyWarning(null)
     try {
       const res = await fetch('/api/ai-tutor', {
         method: 'POST',
@@ -152,10 +154,22 @@ export default function AiTutorPage() {
 
       const data = await res.json().catch(() => ({})) as {
         error?: string
+        blocked?: boolean
+        warning?: string
+        reason?: string
         text?: string
         confidence?: number
         flashcards?: Array<{ front: string; back: string }>
         sources?: string[]
+      }
+
+      if (res.status === 422 || data.blocked === true) {
+        setSafetyWarning(
+          data.warning ??
+          'This question was blocked and reported to your parent or guardian.',
+        )
+        setResponseText('')
+        return
       }
 
       if (!res.ok) {
@@ -208,6 +222,14 @@ export default function AiTutorPage() {
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-10 sm:px-6 lg:px-8">
       <FullOverlay visible={loading} message="Generating your response…" subMessage="This usually takes 5–15 seconds" accentColor="blue" />
+      {safetyWarning && (
+        <div
+          role="alert"
+          className="mx-auto mb-6 max-w-[1480px] rounded-xl border-2 border-red-500 bg-red-50 px-4 py-3 text-sm font-semibold text-red-900"
+        >
+          This query was blocked and reported to your parent or guardian. {safetyWarning}
+        </div>
+      )}
       <div className="mx-auto max-w-[1480px] space-y-8">
         <section className="rounded-[2rem] border border-slate-200/80 bg-white/95 p-6 shadow-xl shadow-slate-200/40">
           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">

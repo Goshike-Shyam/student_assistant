@@ -8,6 +8,7 @@
  */
 import { getParentSession } from '@/lib/parent-auth'
 import { prisma } from '@/lib/prismaClient'
+import { getLinkedChildrenForParent } from '@/lib/parent-children'
 
 export interface OwnedChild {
   id: string
@@ -34,28 +35,13 @@ export async function getOwnedChildAccess(childIdParam: string): Promise<OwnedCh
 
     const parent = await prisma.user.findFirst({
       where: { id: session.parentId, role: 'PARENT' },
-      select: { email: true },
+      select: { email: true, familyCode: true, familyCodeActive: true },
     })
 
     if (!parent?.email) return { unauthorized: true, child: null }
 
-    const child = await prisma.user.findFirst({
-      where: {
-        id: childIdParam,
-        role: 'STUDENT',
-        parentEmail: parent.email,
-      },
-      select: {
-        id: true,
-        name: true,
-        grade: true,
-        curriculum: true,
-        childSubjects: {
-          select: { subjectName: true },
-          orderBy: { subjectName: 'asc' },
-        },
-      },
-    })
+    const children = await getLinkedChildrenForParent(parent)
+    const child = children.find((item) => item.id === childIdParam) ?? null
 
     if (!child) return { unauthorized: false, child: null }
 

@@ -33,9 +33,22 @@ export interface AICallResult {
   usedFallback:  boolean;
 }
 
+export interface AICallOptions {
+  model?: string;
+  maxOutputTokens?: number;
+  systemInstruction?: string;
+  responseMimeType?: string;
+  responseSchema?: unknown;
+  safetySettings?: Array<{
+    category: string;
+    threshold: string;
+  }>;
+}
+
 export async function callGeminiWithRetry(
   prompt:    string,
   maxTokens: number = 2048,
+  options: AICallOptions = {},
 ): Promise<AICallResult> {
   const MAX_RETRIES   = 3;
   const BASE_DELAY_MS = 1000;
@@ -43,8 +56,10 @@ export async function callGeminiWithRetry(
   let lastError: Error | null = null;
   let totalAttempts = 0;
 
-  for (let modelIndex = 0; modelIndex < MODEL_CHAIN.length; modelIndex++) {
-    const modelName    = MODEL_CHAIN[modelIndex];
+  const modelChain = options.model ? [options.model] : MODEL_CHAIN;
+
+  for (let modelIndex = 0; modelIndex < modelChain.length; modelIndex++) {
+    const modelName    = modelChain[modelIndex];
     const isFirstModel = modelIndex === 0;
 
     for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
@@ -56,6 +71,15 @@ export async function callGeminiWithRetry(
         const response = await genAI.models.generateContent({
           model:    modelName,
           contents: prompt,
+          config: {
+            maxOutputTokens: options.maxOutputTokens ?? maxTokens,
+            ...(options.systemInstruction ? { systemInstruction: options.systemInstruction } : {}),
+            ...(options.responseMimeType ? { responseMimeType: options.responseMimeType } : {}),
+            ...(options.responseSchema ? { responseSchema: options.responseSchema } : {}),
+            ...(options.safetySettings ? {
+              safetySettings: options.safetySettings as any,
+            } : {}),
+          },
         });
 
         // @google/genai v2: response.text is a getter on the response object

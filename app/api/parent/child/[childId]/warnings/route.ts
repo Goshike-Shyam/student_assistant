@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { getOwnedChildAccess } from '@/lib/parent-child-guard'
+import { getParentSession } from '@/lib/parent-auth'
+import { getLinkedChildrenForParent } from '@/lib/parent-children'
 
 export const dynamic = 'force-dynamic'
 
@@ -9,14 +10,17 @@ export async function GET(
   { params }: { params: Promise<{ childId: string }> },
 ) {
   const { childId } = await params
-  const access = await getOwnedChildAccess(childId)
+  const session = await getParentSession()
+  if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
-  if (access.unauthorized) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  }
+  const parentUser = await prisma.user.findUnique({
+    where: { id: session.parentId },
+    select: { email: true, familyCode: true, familyCodeActive: true },
+  })
+  if (!parentUser) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
-  const child = access.child
-
+  const children = await getLinkedChildrenForParent(parentUser)
+  const child = children.find((item) => item.id === childId)
   if (!child) {
     return NextResponse.json({ error: 'Not found' }, { status: 404 })
   }
@@ -24,7 +28,10 @@ export async function GET(
   const warnings = await prisma.searchQuery.findMany({
     where: {
       studentId: child.id,
-      isFlagged: true,
+      OR: [
+        { isFlagged: true },
+        { flagReason: { not: null } },
+      ],
     },
     orderBy: { createdAt: 'desc' },
     take: 50,
@@ -34,6 +41,12 @@ export async function GET(
       flagReason: true,
       createdAt: true,
     },
+  })
+
+  console.log('[ParentWarnings]', {
+    childId: child.id,
+    childName: child.name,
+    warningCount: warnings.length,
   })
 
   return NextResponse.json({

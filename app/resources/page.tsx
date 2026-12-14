@@ -43,6 +43,7 @@ export default function ResourcesPage() {
   const [isSearching, setIsSearching] = useState(false);
   const [loading, setLoading] = useState(false);
   const [loadingMsg, setLoadingMsg] = useState('');
+  const [safetyWarning, setSafetyWarning] = useState<string | null>(null);
   const [earlierSearches, setEarlierSearches] = useState<any[]>([]);
   const [studentId, setStudentId] = useState<string | null>(null);
   const {
@@ -241,6 +242,7 @@ export default function ResourcesPage() {
     setLoading(true);
     setLoadingMsg('Generating your response…');
     setIsSearching(true);
+    setSafetyWarning(null);
 
     try {
       const response = await fetch('/api/search', {
@@ -255,11 +257,17 @@ export default function ResourcesPage() {
         }),
       });
 
+      const data = await response.json().catch(() => ({}));
+      if (response.status === 422 || data.blocked === true) {
+        setSafetyWarning(
+          data.warning ??
+          'This question was blocked and reported to your parent or guardian.',
+        );
+        return;
+      }
       if (!response.ok) {
         throw new Error(`Search failed: ${response.status}`);
       }
-
-      const data = await response.json();
       const normalizedSources = normalizeSources(data.sources ?? data.resourceLinks ?? []);
       const responseId = Date.now();
 
@@ -378,6 +386,15 @@ export default function ResourcesPage() {
           </button>
         </div>
       </div>
+
+      {safetyWarning && (
+        <div
+          role="alert"
+          className="mx-4 mt-3 rounded-xl border-2 border-red-500 bg-red-50 px-4 py-3 text-sm font-semibold text-red-900 dark:border-red-400 dark:bg-red-950 dark:text-red-100"
+        >
+          This query was blocked and reported to your parent or guardian. {safetyWarning}
+        </div>
+      )}
 
       <div id="research-panel" role="tabpanel" data-testid="ai-response" aria-labelledby="research-tab" hidden={activeView !== 'research'} className="contents">
         <div className="flex-1 space-y-4 overflow-y-auto px-4 py-6 scrollbar-thin scrollbar-track-slate-100 scrollbar-thumb-slate-300">

@@ -149,6 +149,7 @@ export function useChildData<T = any>(endpoint: string) {
       }
     }
 
+    setChildData(null)
     setLoading(true)
     setError('')
 

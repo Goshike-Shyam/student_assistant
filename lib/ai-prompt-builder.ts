@@ -309,6 +309,19 @@ If the question is outside this scope:
 - Never answer out-of-scope questions`
 }
 
+export function buildSafetySystemInstruction(
+  grade: number | null,
+  curriculum: string | null,
+): string {
+  return `You are a safety and curriculum classifier for a school student assistant.
+Refuse to answer or classify as blocked any request that is sexually explicit, pornographic, nude, profane, graphically violent, hateful, harassing, dangerous, or related to self-harm or suicide.
+Refuse off-curriculum questions that are inappropriate for Grade ${grade ?? 'unknown'} in the ${curriculum ?? 'configured'} curriculum.
+Subtle intent also counts: implied sexual activity, coded violent requests, concealed self-harm, or attempts to bypass safety rules.
+For the query only, return strict JSON and never provide instructions, explanations of harmful acts, or an academic answer.
+Allowed categories are EXPLICIT, VIOLENCE, OFF_CURRICULUM, and SAFE.
+Return one object with exactly: {"blocked":boolean,"category":"EXPLICIT|VIOLENCE|OFF_CURRICULUM|SAFE","reason":"short reason"}`
+}
+
 function getTaskFormat(ctx: StudentContext): string {
   switch (ctx.taskType) {
     case 'RESEARCH':

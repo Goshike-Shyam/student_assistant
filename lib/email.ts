@@ -42,8 +42,7 @@ export async function sendEmail(options: EmailOptions): Promise<void> {
   const resend = new Resend(apiKey)
   const { data, error } = await resend.emails.send({
     from,
-    //to is hardcoded until domain is created and verified on Resend — otherwise emails are blocked
-    to: "shyam.goshike@gmail.com",//[options.to],
+    to: options.to,
     subject: options.subject,
     html: options.html,
   })
